@@ -1,0 +1,251 @@
+package com.lapakku.app.ui.screen.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lapakku.app.data.local.SettingsDataStore
+import com.lapakku.app.data.repo.BackupRepository
+import com.lapakku.app.data.repo.LapakRepository
+import com.lapakku.app.domain.model.AppSettings
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsDataStore: SettingsDataStore,
+    private val lapakRepository: LapakRepository,
+    private val backupRepository: BackupRepository
+) : ViewModel() {
+
+    val settings: StateFlow<AppSettings> = settingsDataStore.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
+
+    fun saveGeneralSettings(kapasitas: Int, hargaDefault: Long, onDone: () -> Unit) {
+        viewModelScope.launch {
+            settingsDataStore.updateKapasitas(kapasitas)
+            settingsDataStore.updateHargaDefault(hargaDefault)
+            onDone()
+        }
+    }
+
+    fun setTema(tema: String) {
+        viewModelScope.launch { settingsDataStore.updateTema(tema) }
+    }
+
+    fun resetDatabase(reseedSample: Boolean, onDone: () -> Unit) {
+        viewModelScope.launch {
+            lapakRepository.resetAllData(reseedSample)
+            onDone()
+        }
+    }
+
+    fun quickBackupZip(uri: android.net.Uri, onMsg: (String) -> Unit) {
+        viewModelScope.launch {
+            backupRepository.exportFullZip(uri).fold(
+                onSuccess = { onMsg("Backup cepat ZIP berhasil disimpan.") },
+                onFailure = { onMsg("Gagal backup: ${it.message}") }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val settings by viewModel.settings.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var kapasitasText by remember(settings.kapasitasLapak) { mutableStateOf(settings.kapasitasLapak.toString()) }
+    var hargaText by remember(settings.hargaDefault) { mutableStateOf(settings.hargaDefault.toString()) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    val quickZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        uri?.let {
+            viewModel.quickBackupZip(it) { msg ->
+                scope.launch { snackbarHostState.showSnackbar(msg) }
+            }
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
+                    }
+                },
+                title = { Text("Pengaturan", fontWeight = FontWeight.Bold) }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Kapasitas & Tarif Default", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = kapasitasText,
+                        onValueChange = { kapasitasText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Kapasitas Total Lapak") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = hargaText,
+                        onValueChange = { hargaText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Harga Default per Lapak (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.saveGeneralSettings(
+                                kapasitas = kapasitasText.toIntOrNull() ?: 50,
+                                hargaDefault = hargaText.toLongOrNull() ?: 500_000L
+                            ) {
+                                scope.launch { snackbarHostState.showSnackbar("Pengaturan disimpan.") }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Simpan Pengaturan") }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tema Tampilan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("system" to "Sistem", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
+                            FilterChip(
+                                selected = settings.tema == key,
+                                onClick = { viewModel.setTema(key) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pemeliharaan Data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = { quickZipLauncher.launch("LapakKu_QuickBackup_${System.currentTimeMillis()}.zip") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Backup Cepat (ZIP)") }
+                    OutlinedButton(
+                        onClick = { showResetDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Reset Database", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+
+            Text(
+                "LapakKu v1.0.0 • Offline SQLite (Room) + Storage Access Framework",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("Reset Semua Data?") },
+            text = { Text("Pilih apakah ingin mengosongkan total database atau mengisi ulang data contoh awal.") },
+            confirmButton = {
+                Button(onClick = {
+                    showResetDialog = false
+                    viewModel.resetDatabase(reseedSample = false) {
+                        scope.launch { snackbarHostState.showSnackbar("Database dikosongkan.") }
+                    }
+                }) { Text("Kosongkan Total") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showResetDialog = false
+                        viewModel.resetDatabase(reseedSample = true) {
+                            scope.launch { snackbarHostState.showSnackbar("Data contoh berhasil dipulihkan.") }
+                        }
+                    }) { Text("Reset ke Contoh") }
+                    TextButton(onClick = { showResetDialog = false }) { Text("Batal") }
+                }
+            }
+        )
+    }
+}
