@@ -4,9 +4,9 @@
     <application
         android:name=".LapakKuApp"
         android:allowBackup="true"
-        android:icon="@android:drawable/ic_menu_myplaces"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@android:drawable/ic_menu_myplaces"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LapakKu">
         <activity

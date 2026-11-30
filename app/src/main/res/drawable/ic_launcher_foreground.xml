@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- sampul buku catatan -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,28 h32 a6,6 0 0 1 6,6 v40 a6,6 0 0 1 -6,6 h-32 a6,6 0 0 1 -6,-6 v-40 a6,6 0 0 1 6,-6 z" />
+
+    <!-- punggung buku -->
+    <path
+        android:fillColor="#C7DFDC"
+        android:pathData="M38,28 h7 v52 h-7 a6,6 0 0 1 -6,-6 v-40 a6,6 0 0 1 6,-6 z" />
+
+    <!-- garis tulisan -->
+    <path android:fillColor="#0F766E"
+        android:pathData="M50,40 h21 v4 h-21 z" />
+    <path android:fillColor="#0F766E" android:fillAlpha="0.50"
+        android:pathData="M50,50 h21 v4 h-21 z" />
+    <path android:fillColor="#0F766E" android:fillAlpha="0.50"
+        android:pathData="M50,60 h21 v4 h-21 z" />
+    <path android:fillColor="#0F766E" android:fillAlpha="0.50"
+        android:pathData="M50,70 h13 v4 h-13 z" />
+
+    <!-- pita pembatas -->
+    <path android:fillColor="#F59E0B"
+        android:pathData="M62,28 h10 v18 l-5,-5 l-5,5 z" />
+</vector>
