@@ -2,6 +2,15 @@
 
 Aplikasi Android native berbasis Kotlin, Jetpack Compose, Room (SQLite), Hilt, dan Storage Access Framework (SAF) untuk pencatatan penyewa lapak, nilai tagihan, pencairan dana, serta pencarian/filter cepat.
 
+## Download APK
+
+APK siap install (signed, v2+v3) tersedia di halaman Releases:
+
+**https://github.com/ahlawisnu/LapakKu/releases/latest**
+
+- `LapakKu-1.0.0-release.apk` - 11.6 MB, minSdk 24 (Android 7.0+)
+- Signature: `CN=LapakKu, O=LapakKu, C=ID`
+
 ## Cara Build & Menjalankan
 1. Buka folder proyek `LapakKu` di **Android Studio Ladybug (2024.2)** atau versi lebih baru dengan JDK 17.
 2. Pastikan koneksi internet aktif saat pertama kali Gradle mengunduh dependensi (`Room`, `Hilt`, `Compose BOM`, `Kotlinx Serialization`).
