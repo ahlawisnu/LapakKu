@@ -12,8 +12,12 @@ APK siap install (signed, v2+v3) tersedia di halaman Releases:
 
 **https://github.com/ahlawisnu/LapakKu/releases/latest**
 
-- `LapakKu-1.0.0-release.apk` - 11.6 MB, minSdk 24 (Android 7.0+)
+- `LapakKu-1.0.1-release.apk` - 11.6 MB, minSdk 24 (Android 7.0+)
 - Signature: `CN=LapakKu, O=LapakKu, C=ID`
+
+### Riwayat Versi
+- **1.0.1** — Perbaikan: form tidak lagi tertutup keyboard saat mengisi kolom di bagian bawah.
+- **1.0.0** — Rilis pertama.
 
 ## Cara Build & Menjalankan
 1. Buka folder proyek `LapakKu` di **Android Studio Ladybug (2024.2)** atau versi lebih baru dengan JDK 17.
