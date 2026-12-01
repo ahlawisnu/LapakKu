@@ -1,7 +1,8 @@
 # LapakKu — Aplikasi Manajemen Penyewa Lapak (Offline Android)
 
 
-![alt text](https://raw.githubusercontent.com/ahlawisnu/LapakKu/refs/heads/main/assets/img/ResizedImage_7484.png)
+![mode gelap](https://raw.githubusercontent.com/ahlawisnu/LapakKu/refs/heads/main/assets/img/ResizedImage_7484.png)
+![Mode terang](https://raw.githubusercontent.com/ahlawisnu/LapakKu/39b7f66dcc556de89b85e4d55f4ea984869899e2/assets/img/ResizedImage_2588.png)
 
 Aplikasi Android native berbasis Kotlin, Jetpack Compose, Room (SQLite), Hilt, dan Storage Access Framework (SAF) untuk pencatatan penyewa lapak, nilai tagihan, pencairan dana, serta pencarian/filter cepat.
 
