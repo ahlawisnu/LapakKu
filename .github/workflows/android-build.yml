@@ -121,6 +121,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: LapakKu ${{ github.ref_name }}
           files: artifacts/*.apk
           generate_release_notes: true
           draft: false
