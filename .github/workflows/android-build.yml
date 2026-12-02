@@ -72,9 +72,29 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
-      # ============ INFO & HASH ============
+      # ============ INFO & VERIFIKASI ============
       - name: Tampilkan info signing
+        env:
+          DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/keystores/debug.keystore
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/keystores/release.jks
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew signingInfo -q
+
+      - name: Verifikasi sertifikat APK
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "### Sertifikat APK" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          for f in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
+            echo "--- $(basename $f) ---" | tee -a $GITHUB_STEP_SUMMARY
+            "$BT/apksigner" verify --print-certs "$f" 2>&1 | grep -E 'certificate DN|SHA-256 digest' | tee -a $GITHUB_STEP_SUMMARY
+          done
+          echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Kumpulkan & hash APK
         run: |
