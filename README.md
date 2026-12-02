@@ -12,10 +12,11 @@ APK siap install (signed, v2+v3) tersedia di halaman Releases:
 
 **https://github.com/ahlawisnu/LapakKu/releases/latest**
 
-- `LapakKu-1.0.1-release.apk` - 11.6 MB, minSdk 24 (Android 7.0+)
+- `LapakKu-1.0.2-release.apk` - signed, minSdk 24 (Android 7.0+)
 - Signature: `CN=LapakKu, O=LapakKu, C=ID`
 
 ### Riwayat Versi
+- **1.0.2** — Rilis otomatis via CI: signing debug & release terpisah, APK dirilis dengan nama versi.
 - **1.0.1** — Perbaikan: form tidak lagi tertutup keyboard saat mengisi kolom di bagian bawah.
 - **1.0.0** — Rilis pertama.
 

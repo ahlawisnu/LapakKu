@@ -99,7 +99,9 @@ jobs:
       - name: Kumpulkan & hash APK
         run: |
           mkdir -p artifacts
-          find app/build/outputs/apk -name "*.apk" -exec cp {} artifacts/ \;
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          cp app/build/outputs/apk/debug/app-debug.apk      "artifacts/LapakKu-${VER}-debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk  "artifacts/LapakKu-${VER}-release.apk"
           ls -la artifacts/
           echo "### SHA-256 APK" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
