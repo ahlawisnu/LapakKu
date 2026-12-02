@@ -11,3 +11,11 @@ local.properties
 app/build
 
 .kotlin
+
+# === Kredensial signing & keystore (JANGAN pernah di-commit) ===
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.base64

@@ -1,0 +1,22 @@
+# ============================================================
+# TEMPLATE konfigurasi signing LapakKu
+# ------------------------------------------------------------
+# Cara pakai:
+#   1. Salin file ini menjadi `signing.properties` (di root proyek)
+#   2. Isi nilai sesuai keystore Anda
+#   3. JANGAN commit file `signing.properties` (sudah masuk .gitignore)
+#
+# Catatan: variabel environment (CI) menang atas file ini.
+# ============================================================
+
+# ---------- DEBUG (terpisah dari release) ----------
+debug.storeFile=keystores/debug.keystore
+debug.storePassword=android
+debug.keyAlias=androiddebugkey
+debug.keyPassword=android
+
+# ---------- RELEASE ----------
+release.storeFile=keystores/release.jks
+release.storePassword=GANTI_DENGAN_PASSWORD_ANDA
+release.keyAlias=lapakku
+release.keyPassword=GANTI_DENGAN_PASSWORD_ANDA
