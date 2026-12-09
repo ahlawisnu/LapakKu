@@ -4,6 +4,9 @@ import com.lapakku.app.data.local.ClientEntity
 import com.lapakku.app.data.local.LapakEntity
 import com.lapakku.app.data.local.PencairanEntity
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 enum class StatusPencairan(val label: String) {
     BELUM("Belum"),
@@ -44,8 +47,33 @@ data class LapakRowItem(
     val statusPencairan: StatusPencairan get() = clientSummary.statusPencairan
 }
 
+/**
+ * Satu lokasi lapak milik pelanggan, dengan kapasitasnya sendiri.
+ * Disimpan sebagai JSON di ClientEntity.customFieldsJson (kunci "__lokasi").
+ */
+@Serializable
+data class LokasiLapak(
+    val nama: String = "",
+    val kapasitas: Int = 0,
+    val jumlahDipesan: Int = 0,
+    val hargaPerLapak: Long = 0L
+) {
+    val sisaKapasitas: Int get() = (kapasitas - jumlahDipesan).coerceAtLeast(0)
+}
+
+private val lokasiJson = Json { ignoreUnknownKeys = true }
+
+fun encodeLokasiList(list: List<LokasiLapak>): String = lokasiJson.encodeToString(list)
+
+fun decodeLokasiList(raw: String?): List<LokasiLapak> = try {
+    if (raw.isNullOrBlank()) emptyList() else lokasiJson.decodeFromString<List<LokasiLapak>>(raw)
+} catch (e: Exception) {
+    emptyList()
+}
+
+const val KEY_LOKASI = "__lokasi"
+
 data class AppSettings(
-    val kapasitasLapak: Int = 50,
     val hargaDefault: Long = 500_000L,
     val tema: String = "system"
 )
@@ -84,13 +112,14 @@ data class LapakFilterState(
 data class DraftLapakInput(
     val id: Long = 0,
     val nomorLapak: String = "",
+    val jumlah: Int = 1,
     val ukuran: String = "",
     val satuanUkuran: String = "m²",
     val hargaPerLapak: String = "",
     val statusLapak: String = "dipesan",
-    val catatan: String = ""
+    val catatan: String = "",
+    val lokasi: String = "" // nama lokasi; "" berarti lokasi default
 )
-
 @Serializable
 data class DraftClientForm(
     val editingClientId: Long? = null,
@@ -99,8 +128,38 @@ data class DraftClientForm(
     val jenisUsaha: String = "",
     val catatan: String = "",
     val customFields: Map<String, String> = emptyMap(),
-    val lapakInputs: List<DraftLapakInput> = listOf(DraftLapakInput())
-)
+    val lapakInputs: List<DraftLapakInput> = listOf(DraftLapakInput()),
+    val lokasiInputs: List<LokasiLapak> = emptyList(),
+    val hargaDefault: Long = 500_000L,
+    val pakaiKalkulatorOtomatis: Boolean = true,
+    /** Field lama (kompatibilitas draft). Nomor lapak kini diisi manual via [lapakInputs]. */
+    val jumlahLapak: Int = 1,
+    val nomorPrefix: String = "A"
+) {
+    /** Nomor lapak yang diisi manual oleh pengguna (non-empty, uppercase, dedup). */
+    val daftarNomorManual: List<String>
+        get() = lapakInputs.map { it.nomorLapak.trim().uppercase() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+    /** Jumlah lapak = total jumlah dari semua baris yang nomornya diisi. */
+    val totalLapak: Int
+        get() = lapakInputs.filter { it.nomorLapak.isNotBlank() }
+            .sumOf { it.jumlah.coerceAtLeast(0) }
+    /** Subtotal per baris (kalkulator otomatis) = jumlah × harga default. */
+    val subtotalPerBaris: List<Long>
+        get() = lapakInputs.map { it.jumlah.coerceAtLeast(0).toLong() * hargaDefault }
+    /** Total otomatis = Σ (jumlah × harga default) untuk semua baris. */
+    val totalOtomatis: Long get() = subtotalPerBaris.sum()
+    /** Total manual = Σ (jumlah × hargaPerLapak yang ditulis per baris). */
+    val totalManual: Long
+        get() = lapakInputs.sumOf { row ->
+            row.jumlah.coerceAtLeast(0).toLong() * (row.hargaPerLapak.toLongOrNull() ?: 0L)
+        }
+
+    /** Kompatibilitas: daftar nomor dari input manual. */
+    val daftarNomorLapak: List<String> get() = daftarNomorManual
+}
 
 sealed interface SaveResult {
     data class Success(val id: Long = 0, val message: String = "Berhasil disimpan") : SaveResult

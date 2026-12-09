@@ -10,7 +10,10 @@ import com.lapakku.app.data.local.MapTypeConverter
 import com.lapakku.app.data.local.PencairanEntity
 import com.lapakku.app.domain.model.ClientSummary
 import com.lapakku.app.domain.model.DraftLapakInput
+import com.lapakku.app.domain.model.KEY_LOKASI
+import com.lapakku.app.domain.model.LokasiLapak
 import com.lapakku.app.domain.model.LapakRowItem
+import com.lapakku.app.domain.model.encodeLokasiList
 import com.lapakku.app.domain.model.SaveResult
 import com.lapakku.app.util.Formatters
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +69,10 @@ class LapakRepository @Inject constructor(
         jenisUsaha: String,
         catatan: String,
         customFields: Map<String, String>,
-        lapakInputs: List<DraftLapakInput>
+        lapakInputs: List<DraftLapakInput>,
+        lokasiInputs: List<LokasiLapak> = emptyList(),
+        hargaDefault: Long = 0L,
+        pakaiKalkulatorOtomatis: Boolean = false
     ): SaveResult = withContext(Dispatchers.IO) {
         try {
             val cleanNama = nama.trim()
@@ -102,7 +108,11 @@ class LapakRepository @Inject constructor(
                     )
                 }
 
-                val harga = input.hargaPerLapak.filter { it.isDigit() }.toLongOrNull() ?: 0L
+                // Harga per entri SUDAH dihitung di submit(): jumlah × harga satuan.
+                // Pakai nilai itu apa adanya — jangan ditimpa hargaDefault (penyebab bug jumlah hilang).
+                val qty = input.jumlah.coerceAtLeast(1)
+                val harga = input.hargaPerLapak.filter { it.isDigit() }.toLongOrNull()
+                    ?: (if (pakaiKalkulatorOtomatis) hargaDefault * qty else 0L)
                 val ukuran = input.ukuran.replace(',', '.').toDoubleOrNull()
 
                 preparedLapak.add(
@@ -122,7 +132,21 @@ class LapakRepository @Inject constructor(
                 )
             }
 
-            val customJson = mapConverter.fromMap(customFields)
+            // Simpan metadata lokasi ke customFields JSON (kunci khusus) — tanpa mengubah skema Room.
+            val fieldsWithLokasi = if (lokasiInputs.isEmpty()) {
+                customFields
+            } else {
+                customFields + (KEY_LOKASI to encodeLokasiList(
+                    lokasiInputs.map { loc ->
+                        val dipesanDiLokasi = lapakInputs.count { it.lokasi == loc.nama }
+                        loc.copy(
+                            jumlahDipesan = dipesanDiLokasi,
+                            hargaPerLapak = if (pakaiKalkulatorOtomatis && hargaDefault > 0L) hargaDefault else loc.hargaPerLapak
+                        )
+                    }
+                ))
+            }
+            val customJson = mapConverter.fromMap(fieldsWithLokasi)
             val savedClientId = if (editingClientId == null) {
                 val newId = dao.insertClient(
                     ClientEntity(

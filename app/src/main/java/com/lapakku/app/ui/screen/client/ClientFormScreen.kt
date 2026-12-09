@@ -60,7 +60,10 @@ import com.lapakku.app.data.local.SettingsDataStore
 import com.lapakku.app.data.repo.LapakRepository
 import com.lapakku.app.domain.model.DraftClientForm
 import com.lapakku.app.domain.model.DraftLapakInput
+import com.lapakku.app.domain.model.KEY_LOKASI
+import com.lapakku.app.domain.model.LokasiLapak
 import com.lapakku.app.domain.model.SaveResult
+import com.lapakku.app.domain.model.decodeLokasiList
 import com.lapakku.app.util.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,6 +108,7 @@ class ClientFormViewModel @Inject constructor(
             if (editingClientId != null) {
                 val summary = repository.getClientSummaryOnce(editingClientId)
                 if (summary != null) {
+                    val lokasiList = decodeLokasiList(summary.customFields[KEY_LOKASI])
                     _form.value = DraftClientForm(
                         editingClientId = editingClientId,
                         nama = summary.client.nama,
@@ -112,6 +116,9 @@ class ClientFormViewModel @Inject constructor(
                         jenisUsaha = summary.client.jenisUsaha,
                         catatan = summary.client.catatan,
                         customFields = summary.customFields,
+                        hargaDefault = defaultPrice,
+                        jumlahLapak = summary.lapakList.size.coerceAtLeast(1),
+                        lokasiInputs = lokasiList.ifEmpty { listOf(LokasiLapak()) },
                         lapakInputs = summary.lapakList.map {
                             DraftLapakInput(
                                 id = it.id,
@@ -132,13 +139,73 @@ class ClientFormViewModel @Inject constructor(
                     runCatching { json.decodeFromString<DraftClientForm>(it) }.getOrNull()
                 }
                 if (restored != null && restored.editingClientId == null) {
-                    _form.value = restored
+                    // Selaraskan harga default terbaru dari pengaturan saat kalkulator aktif
+                    val base = restored.copy(
+                        jumlahLapak = restored.lapakInputs.size.coerceAtLeast(1),
+                        lokasiInputs = restored.lokasiInputs.ifEmpty { listOf(LokasiLapak()) }
+                    )
+                    _form.value = if (base.pakaiKalkulatorOtomatis) {
+                        base.copy(
+                            hargaDefault = defaultPrice,
+                            lapakInputs = base.lapakInputs.map { it.copy(hargaPerLapak = defaultPrice.toString()) }
+                        )
+                    } else base
                 } else {
                     _form.value = DraftClientForm(
+                        hargaDefault = defaultPrice,
+                        jumlahLapak = 1,
+                        lokasiInputs = listOf(LokasiLapak()),
                         lapakInputs = listOf(DraftLapakInput(hargaPerLapak = defaultPrice.toString()))
                     )
                 }
             }
+        }
+    }
+
+    /** Hitung ulang semua harga tiap lapak dari harga default (kalkulator otomatis). */
+    fun applyAutoCalculator() {
+        updateForm { f ->
+            f.copy(
+                hargaDefault = defaultPrice,
+                lapakInputs = f.lapakInputs.map { it.copy(hargaPerLapak = defaultPrice.toString()) }
+            )
+        }
+    }
+
+    fun setAutoCalculator(enabled: Boolean) {
+        updateForm { f ->
+            val next = f.copy(pakaiKalkulatorOtomatis = enabled)
+            if (enabled) next.copy(
+                hargaDefault = defaultPrice,
+                lapakInputs = next.lapakInputs.map { it.copy(hargaPerLapak = defaultPrice.toString()) }
+            ) else next
+        }
+    }
+
+    fun addLokasi() {
+        updateForm { it.copy(lokasiInputs = it.lokasiInputs + LokasiLapak()) }
+    }
+
+    fun updateLokasiAt(index: Int, transform: (LokasiLapak) -> LokasiLapak) {
+        updateForm { current ->
+            current.copy(
+                lokasiInputs = current.lokasiInputs.mapIndexed { i, item ->
+                    if (i == index) transform(item) else item
+                }
+            )
+        }
+    }
+
+    fun removeLokasiAt(index: Int) {
+        val namaLokasi = _form.value.lokasiInputs.getOrNull(index)?.nama
+        updateForm { current ->
+            current.copy(
+                lokasiInputs = current.lokasiInputs.filterIndexed { i, _ -> i != index },
+                lapakInputs = if (namaLokasi.isNullOrBlank()) current.lapakInputs
+                else current.lapakInputs.map {
+                    if (it.lokasi == namaLokasi) it.copy(lokasi = "") else it
+                }
+            )
         }
     }
 
@@ -153,11 +220,19 @@ class ClientFormViewModel @Inject constructor(
     }
 
     fun addLapakBlock() {
-        updateForm {
-            it.copy(lapakInputs = it.lapakInputs + DraftLapakInput(hargaPerLapak = defaultPrice.toString()))
+        updateForm { f ->
+            val harga = if (f.pakaiKalkulatorOtomatis) f.hargaDefault.toString() else ""
+            f.copy(lapakInputs = f.lapakInputs + DraftLapakInput(jumlah = 1, hargaPerLapak = harga))
         }
     }
-
+    /** Ubah jumlah pada baris lapak tertentu. */
+    fun setLapakJumlah(index: Int, value: Int) {
+        updateForm { f ->
+            f.copy(lapakInputs = f.lapakInputs.mapIndexed { i, item ->
+                if (i == index) item.copy(jumlah = value.coerceIn(0, 9999)) else item
+            })
+        }
+    }
     fun removeLapakBlock(index: Int) {
         if (_form.value.lapakInputs.size <= 1) return
         updateForm {
@@ -180,20 +255,7 @@ class ClientFormViewModel @Inject constructor(
 
         if (current.nama.isBlank()) errors["nama"] = "Nama pelanggan wajib diisi"
         if (current.jenisUsaha.isBlank()) errors["jenisUsaha"] = "Jenis usaha wajib diisi"
-
-        val seenNorm = mutableSetOf<String>()
-        current.lapakInputs.forEachIndexed { idx, item ->
-            val raw = item.nomorLapak.trim()
-            if (raw.isEmpty()) {
-                errors["lapak_$idx"] = "Nomor lapak wajib diisi"
-            } else {
-                val norm = Formatters.normalizeNomor(raw)
-                if (!seenNorm.add(norm)) {
-                    errors["lapak_$idx"] = "Nomor lapak \"$raw\" duplikat di form ini"
-                }
-            }
-        }
-
+        if (current.daftarNomorManual.isEmpty()) errors["jumlahLapak"] = "Isi minimal satu nomor lapak"
         customFieldDefs.value.filter { it.wajib }.forEach { def ->
             if (current.customFields[def.key].isNullOrBlank()) {
                 errors["cf_${def.key}"] = "${def.label} wajib diisi"
@@ -206,6 +268,24 @@ class ClientFormViewModel @Inject constructor(
             return
         }
 
+        // Simpan langsung nomor yang diisi manual; harga per entri = jumlah × harga satuan
+        val manualInputs = current.lapakInputs
+            .map { it.copy(nomorLapak = it.nomorLapak.trim().uppercase()) }
+            .filter { it.nomorLapak.isNotBlank() && it.jumlah > 0 }
+            .distinctBy { it.nomorLapak }
+            .map { row ->
+                val satuan = if (current.pakaiKalkulatorOtomatis)
+                    current.hargaDefault
+                else
+                    row.hargaPerLapak.toLongOrNull() ?: current.hargaDefault
+                val qty = row.jumlah.coerceAtLeast(1)
+                row.copy(
+                    jumlah = qty,
+                    satuanUkuran = row.satuanUkuran.ifBlank { "m" },
+                    hargaPerLapak = (satuan * qty).toString(),
+                    statusLapak = "dipesan"
+                )
+            }
         viewModelScope.launch {
             val res = repository.saveClientWithLapak(
                 editingClientId = editingClientId,
@@ -214,7 +294,10 @@ class ClientFormViewModel @Inject constructor(
                 jenisUsaha = current.jenisUsaha,
                 catatan = current.catatan,
                 customFields = current.customFields,
-                lapakInputs = current.lapakInputs
+                lapakInputs = manualInputs,
+                lokasiInputs = current.lokasiInputs,
+                hargaDefault = current.hargaDefault,
+                pakaiKalkulatorOtomatis = current.pakaiKalkulatorOtomatis
             )
             when (res) {
                 is SaveResult.Success -> {
@@ -250,8 +333,10 @@ fun ClientFormScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val totalHargaReadOnly = remember(form.lapakInputs) {
-        form.lapakInputs.sumOf { it.hargaPerLapak.filter { c -> c.isDigit() }.toLongOrNull() ?: 0L }
+    val totalHargaReadOnly = if (form.pakaiKalkulatorOtomatis) {
+        form.totalOtomatis
+    } else {
+        form.totalManual
     }
 
     Scaffold(
@@ -404,98 +489,100 @@ fun ClientFormScreen(
                 }
             }
 
-            // Blok Lapak Berulang
-            Row(
+            // Kalkulator Otomatis
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Text("Daftar Lapak (${form.lapakInputs.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { viewModel.addLapakBlock() }) {
-                    Icon(Icons.Outlined.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Tambah Lapak")
-                }
-            }
-
-            if (nomorSuggestions.isNotEmpty()) {
-                Text(
-                    "Nomor lapak terpakai: ${nomorSuggestions.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            form.lapakInputs.forEachIndexed { index, lapakInput ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Lapak #${index + 1}", fontWeight = FontWeight.Bold)
-                            if (form.lapakInputs.size > 1) {
-                                IconButton(onClick = { viewModel.removeLapakBlock(index) }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Hapus blok lapak")
-                                }
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = lapakInput.nomorLapak,
-                            onValueChange = { v -> viewModel.updateLapakAt(index) { it.copy(nomorLapak = v) } },
-                            label = { Text("Nomor Lapak * (misal A-01)") },
-                            isError = errors.containsKey("lapak_$index"),
-                            supportingText = errorText(errors["lapak_$index"]),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = lapakInput.ukuran,
-                                onValueChange = { v -> viewModel.updateLapakAt(index) { it.copy(ukuran = v) } },
-                                label = { Text("Ukuran") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = lapakInput.satuanUkuran,
-                                onValueChange = { v -> viewModel.updateLapakAt(index) { it.copy(satuanUkuran = v) } },
-                                label = { Text("Satuan") },
-                                modifier = Modifier.weight(0.7f),
-                                singleLine = true
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Kalkulator Otomatis", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Harga = ${Formatters.formatRupiah(form.hargaDefault)} × ${form.totalLapak} lapak",
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-
-                        OutlinedTextField(
-                            value = lapakInput.hargaPerLapak,
-                            onValueChange = { v ->
-                                viewModel.updateLapakAt(index) { it.copy(hargaPerLapak = v.filter { ch -> ch.isDigit() }) }
-                            },
-                            label = { Text("Harga per Lapak (Rp)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                        Switch(
+                            checked = form.pakaiKalkulatorOtomatis,
+                            onCheckedChange = { viewModel.setAutoCalculator(it) }
                         )
-
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("dipesan", "aktif", "kosong", "nonaktif").forEach { st ->
-                                FilterChip(
-                                    selected = lapakInput.statusLapak == st,
-                                    onClick = { viewModel.updateLapakAt(index) { it.copy(statusLapak = st) } },
-                                    label = { Text(st) }
-                                )
-                            }
-                        }
+                    }
+                    if (form.pakaiKalkulatorOtomatis) {
+                        OutlinedButton(
+                            onClick = { viewModel.applyAutoCalculator() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Terapkan Ulang Harga Default") }
                     }
                 }
             }
+
+            // Nomor Lapak: diisi manual (pelanggan memilih lokasi acak di lapangan)
+            Text("Nomor Lapak", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "Tulis nomor lapak yang dipilih, misal A1, B3, C7. Bisa lebih dari satu.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            form.lapakInputs.forEachIndexed { index, lapak ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = lapak.nomorLapak,
+                                onValueChange = { v -> viewModel.updateLapakAt(index) { it.copy(nomorLapak = v.uppercase()) } },
+                                label = { Text("Nomor lapak ${index + 1}") },
+                                placeholder = { Text("misal A1") },
+                                modifier = Modifier.weight(1.4f),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = if (lapak.jumlah == 0) "" else lapak.jumlah.toString(),
+                                onValueChange = { v -> viewModel.setLapakJumlah(index, v.filter { c -> c.isDigit() }.toIntOrNull() ?: 0) },
+                                label = { Text("Jumlah") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(0.8f),
+                                singleLine = true
+                            )
+                            if (form.lapakInputs.size > 1) {
+                                IconButton(onClick = { viewModel.removeLapakBlock(index) }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Hapus lapak")
+                                }
+                            }
+                        }
+                        Text(
+                            "${lapak.jumlah.coerceAtLeast(0)} × ${Formatters.formatRupiah(form.hargaDefault)} = ${Formatters.formatRupiah(lapak.jumlah.coerceAtLeast(0).toLong() * form.hargaDefault)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = { viewModel.addLapakBlock() },
+                modifier = Modifier.fillMaxWidth()
+            ) { Icon(Icons.Outlined.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Tambah Lapak") }
+            Text(
+                "Nomor lapak: ${form.daftarNomorManual.joinToString(", ").ifBlank { "-" }}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "Total lapak dipesan: ${form.totalLapak}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             // Ringkasan Total Harga Read-Only
             Card(
@@ -509,7 +596,7 @@ fun ClientFormScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Total Nilai (${form.lapakInputs.size} Lapak)", fontWeight = FontWeight.SemiBold)
+                    Text("Total yang harus dibayar (${form.totalLapak} Lapak)", fontWeight = FontWeight.SemiBold)
                     Text(
                         Formatters.formatRupiah(totalHargaReadOnly),
                         style = MaterialTheme.typography.titleMedium,

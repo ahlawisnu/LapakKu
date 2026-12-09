@@ -34,7 +34,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
@@ -377,7 +377,7 @@ fun LapakListScreen(
                             Icon(Icons.Outlined.FileDownload, contentDescription = "Export CSV hasil filter")
                         }
                         IconButton(onClick = { showSortMenu = true }) {
-                            Icon(Icons.Outlined.Sort, contentDescription = "Urutkan")
+                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Urutkan")
                         }
                         DropdownMenu(
                             expanded = showSortMenu,

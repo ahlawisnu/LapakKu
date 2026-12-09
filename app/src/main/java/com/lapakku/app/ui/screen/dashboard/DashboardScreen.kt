@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ImportExport
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
@@ -24,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,16 +41,16 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lapakku.app.data.local.SettingsDataStore
 import com.lapakku.app.data.repo.LapakRepository
-import com.lapakku.app.domain.model.AppSettings
+import com.lapakku.app.domain.model.KEY_LOKASI
 import com.lapakku.app.domain.model.ClientSummary
+import com.lapakku.app.domain.model.decodeLokasiList
 import com.lapakku.app.ui.component.StatusPencairanBadge
 import com.lapakku.app.util.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -60,44 +60,45 @@ data class DashboardUiState(
     val totalNilai: Long = 0L,
     val sudahDicairkan: Long = 0L,
     val sisaBelumDicairkan: Long = 0L,
-    val kapasitasLapak: Int = 50,
+    val totalLokasi: Int = 0,
+    val kapasitasLokasi: Int = 0,
     val lapakPerJenisUsaha: List<Pair<String, Int>> = emptyList(),
     val terbaruClients: List<ClientSummary> = emptyList()
 )
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    repository: LapakRepository,
-    settingsDataStore: SettingsDataStore
+    repository: LapakRepository
 ) : ViewModel() {
 
-    val uiState: StateFlow<DashboardUiState> = combine(
-        repository.observeAllClientSummaries(),
-        settingsDataStore.settingsFlow
-    ) { clients: List<ClientSummary>, settings: AppSettings ->
-        val allLapak = clients.flatMap { it.lapakList }
-        val activeOrBooked = allLapak.count { it.statusLapak == "dipesan" || it.statusLapak == "aktif" }
-        val totalNilai = clients.sumOf { it.totalHarga }
-        val sudahCair = clients.sumOf { it.sudahDicairkan }
-        val sisa = (totalNilai - sudahCair).coerceAtLeast(0L)
+    val uiState: StateFlow<DashboardUiState> = repository.observeAllClientSummaries()
+        .map { clients: List<ClientSummary> ->
+            val allLapak = clients.flatMap { it.lapakList }
+            val activeOrBooked = allLapak.count { it.statusLapak == "dipesan" || it.statusLapak == "aktif" }
+            val totalNilai = clients.sumOf { it.totalHarga }
+            val sudahCair = clients.sumOf { it.sudahDicairkan }
+            val sisa = (totalNilai - sudahCair).coerceAtLeast(0L)
 
-        val byJenis = clients
-            .groupBy { it.client.jenisUsaha }
-            .mapValues { entry -> entry.value.sumOf { it.jumlahLapak } }
-            .toList()
-            .sortedByDescending { it.second }
+            val semuaLokasi = clients.flatMap { decodeLokasiList(it.customFields[KEY_LOKASI]) }
 
-        DashboardUiState(
-            jumlahPelanggan = clients.size,
-            jumlahLapakTerpesan = activeOrBooked,
-            totalNilai = totalNilai,
-            sudahDicairkan = sudahCair,
-            sisaBelumDicairkan = sisa,
-            kapasitasLapak = settings.kapasitasLapak,
-            lapakPerJenisUsaha = byJenis,
-            terbaruClients = clients.take(5)
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
+            val byJenis = clients
+                .groupBy { it.client.jenisUsaha }
+                .mapValues { entry -> entry.value.sumOf { it.jumlahLapak } }
+                .toList()
+                .sortedByDescending { it.second }
+
+            DashboardUiState(
+                jumlahPelanggan = clients.size,
+                jumlahLapakTerpesan = activeOrBooked,
+                totalNilai = totalNilai,
+                sudahDicairkan = sudahCair,
+                sisaBelumDicairkan = sisa,
+                totalLokasi = semuaLokasi.size,
+                kapasitasLokasi = semuaLokasi.sumOf { it.kapasitas },
+                lapakPerJenisUsaha = byJenis,
+                terbaruClients = clients.take(5)
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,6 +109,7 @@ fun DashboardScreen(
     onOpenCustomFields: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenReceipt: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -124,6 +126,9 @@ fun DashboardScreen(
                     }
                     IconButton(onClick = onOpenBackup) {
                         Icon(Icons.Outlined.ImportExport, contentDescription = "Import & Export")
+                    }
+                    IconButton(onClick = onOpenReceipt) {
+                        Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = "Buat Kwitansi")
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan")
@@ -158,16 +163,13 @@ fun DashboardScreen(
                     )
                     KpiCard(
                         title = "Lapak Terpakai",
-                        value = "${state.jumlahLapakTerpesan} / ${state.kapasitasLapak}",
+                        value = "${state.jumlahLapakTerpesan}",
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
             item {
-                val ratio = if (state.kapasitasLapak > 0) {
-                    (state.jumlahLapakTerpesan.toFloat() / state.kapasitasLapak).coerceIn(0f, 1f)
-                } else 0f
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -177,15 +179,17 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Okupansi Kapasitas Lapak", style = MaterialTheme.typography.labelLarge)
-                            Text("${(ratio * 100).toInt()}%", fontWeight = FontWeight.Bold)
+                            Text("Lokasi & Kapasitas", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "${state.totalLokasi} lokasi • ${state.kapasitasLokasi} lapak",
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { ratio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(10.dp)
+                        Text(
+                            "Kapasitas kini diatur per lokasi pada form pelanggan.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

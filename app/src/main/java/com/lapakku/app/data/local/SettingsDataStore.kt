@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -21,7 +20,6 @@ class SettingsDataStore(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     companion object {
-        val KEY_KAPASITAS = intPreferencesKey("kapasitas_lapak")
         val KEY_HARGA_DEFAULT = longPreferencesKey("harga_default")
         val KEY_TEMA = stringPreferencesKey("tema_aplikasi") // "system" | "light" | "dark"
         val KEY_DRAFT_FORM = stringPreferencesKey("draft_client_form")
@@ -30,14 +28,9 @@ class SettingsDataStore(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
-            kapasitasLapak = prefs[KEY_KAPASITAS] ?: 50,
             hargaDefault = prefs[KEY_HARGA_DEFAULT] ?: 500_000L,
             tema = prefs[KEY_TEMA] ?: "system"
         )
-    }
-
-    suspend fun updateKapasitas(value: Int) {
-        context.dataStore.edit { it[KEY_KAPASITAS] = value.coerceAtLeast(1) }
     }
 
     suspend fun updateHargaDefault(value: Long) {

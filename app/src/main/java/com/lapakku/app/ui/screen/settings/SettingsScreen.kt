@@ -70,9 +70,8 @@ class SettingsViewModel @Inject constructor(
     val settings: StateFlow<AppSettings> = settingsDataStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
 
-    fun saveGeneralSettings(kapasitas: Int, hargaDefault: Long, onDone: () -> Unit) {
+    fun saveGeneralSettings(hargaDefault: Long, onDone: () -> Unit) {
         viewModelScope.launch {
-            settingsDataStore.updateKapasitas(kapasitas)
             settingsDataStore.updateHargaDefault(hargaDefault)
             onDone()
         }
@@ -109,7 +108,6 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var kapasitasText by remember(settings.kapasitasLapak) { mutableStateOf(settings.kapasitasLapak.toString()) }
     var hargaText by remember(settings.hargaDefault) { mutableStateOf(settings.hargaDefault.toString()) }
     var showResetDialog by remember { mutableStateOf(false) }
 
@@ -151,15 +149,7 @@ fun SettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Kapasitas & Tarif Default", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = kapasitasText,
-                        onValueChange = { kapasitasText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Kapasitas Total Lapak") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+                    Text("Tarif Default", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = hargaText,
                         onValueChange = { hargaText = it.filter { c -> c.isDigit() } },
@@ -171,7 +161,6 @@ fun SettingsScreen(
                     Button(
                         onClick = {
                             viewModel.saveGeneralSettings(
-                                kapasitas = kapasitasText.toIntOrNull() ?: 50,
                                 hargaDefault = hargaText.toLongOrNull() ?: 500_000L
                             ) {
                                 scope.launch { snackbarHostState.showSnackbar("Pengaturan disimpan.") }
