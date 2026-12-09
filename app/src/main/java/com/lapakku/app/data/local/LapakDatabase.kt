@@ -35,17 +35,26 @@ abstract class LapakDatabase : RoomDatabase() {
                 // v1 -> v2: hapus kolom ukuran & satuan_ukuran (data lapak tetap dipertahankan).
                 .addMigrations(object : androidx.room.migration.Migration(1, 2) {
                     override fun migrate(db: SupportSQLiteDatabase) {
-                        // DROP COLUMN hanya didukung SQLite >= 3.35. Cek dulu kolom ada.
-                        val cols = db.query("PRAGMA table_info(lapak)").use { c ->
-                            val out = mutableListOf<String>()
-                            while (c.moveToNext()) {
-                                val i = c.getColumnIndex("name")
-                                if (i >= 0) out.add(c.getString(i))
-                            }
-                            out
-                        }
-                        if (cols.contains("ukuran")) db.execSQL("ALTER TABLE lapak DROP COLUMN ukuran")
-                        if (cols.contains("satuanUkuran")) db.execSQL("ALTER TABLE lapak DROP COLUMN satuanUkuran")
+                        // DROP COLUMN hanya didukung SQLite >= 3.35.
+                        // Gunakan rebuild tabel agar kompatibel dengan semua versi SQLite.
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `lapak_new` (\n" +
+                            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, \n" +
+                            "`clientId` INTEGER NOT NULL, \n" +
+                            "`nomorLapak` TEXT NOT NULL, \n" +
+                            "`nomorLapakNormalized` TEXT NOT NULL, \n" +
+                            "`hargaPerLapak` INTEGER NOT NULL, \n" +
+                            "`statusLapak` TEXT NOT NULL DEFAULT 'dipesan', \n" +
+                            "`catatan` TEXT NOT NULL DEFAULT '', \n" +
+                            "`customFieldsJson` TEXT NOT NULL DEFAULT '{}', \n" +
+                            "`createdAt` INTEGER NOT NULL, \n" +
+                            "`updatedAt` INTEGER NOT NULL, \n" +
+                            "FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON DELETE CASCADE)")
+                        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_lapak_nomorLapakNormalized` ON `lapak_new` (`nomorLapakNormalized`)")
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_lapak_clientId` ON `lapak_new` (`clientId`)")
+                        db.execSQL("INSERT INTO `lapak_new` (`id`,`clientId`,`nomorLapak`,`nomorLapakNormalized`,`hargaPerLapak`,`statusLapak`,`catatan`,`customFieldsJson`,`createdAt`,`updatedAt`) " +
+                            "SELECT `id`,`clientId`,`nomorLapak`,`nomorLapakNormalized`,`hargaPerLapak`,`statusLapak`,`catatan`,`customFieldsJson`,`createdAt`,`updatedAt` FROM `lapak`")
+                        db.execSQL("DROP TABLE `lapak`")
+                        db.execSQL("ALTER TABLE `lapak_new` RENAME TO `lapak`")
                     }
                 })
                 .fallbackToDestructiveMigration()
