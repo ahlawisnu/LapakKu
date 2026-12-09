@@ -19,7 +19,13 @@ object Formatters {
         val prefix = if (amount < 0) "-Rp " else "Rp "
         return prefix + rupiahFormat.format(kotlin.math.abs(amount))
     }
-
+    /** Angka dengan pemisah ribuan ("."), tanpa prefix Rp — untuk ditampilkan di dalam TextField. */
+    fun formatAngka(raw: String): String {
+        if (raw.isEmpty()) return ""
+        val digits = raw.filter { it.isDigit() }
+        if (digits.isEmpty()) return ""
+        return rupiahFormat.format(digits.toLongOrNull() ?: 0L)
+    }
     fun formatDate(millis: Long): String = dateFormat.format(Date(millis))
 
     fun parseDate(dateStr: String): Long? {

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -26,13 +25,11 @@ import com.lapakku.app.ui.screen.client.ClientFormScreen
 import com.lapakku.app.ui.screen.client.ClientListScreen
 import com.lapakku.app.ui.screen.customfield.CustomFieldScreen
 import com.lapakku.app.ui.screen.dashboard.DashboardScreen
-import com.lapakku.app.ui.screen.lokasi.LokasiListScreen
 import com.lapakku.app.ui.screen.receipt.ReceiptScreen
 import com.lapakku.app.ui.screen.settings.SettingsScreen
 
 object Routes {
     const val DASHBOARD = "dashboard"
-    const val LOKASI_LIST = "lokasi_list"
     const val CLIENT_LIST = "client_list"
     const val CLIENT_FORM = "client_form?clientId={clientId}"
     const val CLIENT_DETAIL = "client_detail/{clientId}"
@@ -48,7 +45,7 @@ fun AppNavigation() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val bottomRoutes = setOf(Routes.DASHBOARD, Routes.LOKASI_LIST, Routes.CLIENT_LIST)
+    val bottomRoutes = setOf(Routes.DASHBOARD, Routes.CLIENT_LIST)
 
     Scaffold(
         bottomBar = {
@@ -65,18 +62,6 @@ fun AppNavigation() {
                         },
                         icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null) },
                         label = { Text("Dashboard") }
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.LOKASI_LIST,
-                        onClick = {
-                            navController.navigate(Routes.LOKASI_LIST) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
-                        label = { Text("Lokasi Lapak") }
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.CLIENT_LIST,
@@ -107,12 +92,6 @@ fun AppNavigation() {
                     onOpenBackup = { navController.navigate(Routes.BACKUP) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenReceipt = { navController.navigate(Routes.RECEIPT) }
-                )
-            }
-
-            composable(Routes.LOKASI_LIST) {
-                LokasiListScreen(
-                    onOpenClientDetail = { id -> navController.navigate("client_detail/$id") }
                 )
             }
 

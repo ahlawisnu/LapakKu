@@ -4,9 +4,6 @@ import com.lapakku.app.data.local.ClientEntity
 import com.lapakku.app.data.local.LapakEntity
 import com.lapakku.app.data.local.PencairanEntity
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 enum class StatusPencairan(val label: String) {
     BELUM("Belum"),
@@ -22,7 +19,6 @@ data class ClientSummary(
 ) {
     val jumlahLapak: Int get() = lapakList.size
     val totalHarga: Long get() = lapakList.sumOf { it.hargaPerLapak }
-    val totalUkuran: Double get() = lapakList.sumOf { it.ukuran ?: 0.0 }
     val sudahDicairkan: Long get() = pencairanList.sumOf { it.nominal }
     val sisaTagihan: Long get() = (totalHarga - sudahDicairkan).coerceAtLeast(0L)
     val statusPencairan: StatusPencairan
@@ -47,32 +43,6 @@ data class LapakRowItem(
     val statusPencairan: StatusPencairan get() = clientSummary.statusPencairan
 }
 
-/**
- * Satu lokasi lapak milik pelanggan, dengan kapasitasnya sendiri.
- * Disimpan sebagai JSON di ClientEntity.customFieldsJson (kunci "__lokasi").
- */
-@Serializable
-data class LokasiLapak(
-    val nama: String = "",
-    val kapasitas: Int = 0,
-    val jumlahDipesan: Int = 0,
-    val hargaPerLapak: Long = 0L
-) {
-    val sisaKapasitas: Int get() = (kapasitas - jumlahDipesan).coerceAtLeast(0)
-}
-
-private val lokasiJson = Json { ignoreUnknownKeys = true }
-
-fun encodeLokasiList(list: List<LokasiLapak>): String = lokasiJson.encodeToString(list)
-
-fun decodeLokasiList(raw: String?): List<LokasiLapak> = try {
-    if (raw.isNullOrBlank()) emptyList() else lokasiJson.decodeFromString<List<LokasiLapak>>(raw)
-} catch (e: Exception) {
-    emptyList()
-}
-
-const val KEY_LOKASI = "__lokasi"
-
 data class AppSettings(
     val hargaDefault: Long = 500_000L,
     val tema: String = "system"
@@ -94,7 +64,6 @@ data class LapakFilterState(
     val selectedStatusPencairan: Set<String> = emptySet(),
     val minHarga: Long? = null,
     val maxHarga: Long? = null,
-    val filterUkuran: String = "ALL", // "ALL" | "ADA" | "TIDAK_ADA"
     val customFieldFilters: Map<String, String> = emptyMap(),
     val sortOption: LapakSortOption = LapakSortOption.NOMOR_ASC,
     val groupByClient: Boolean = false
@@ -104,7 +73,6 @@ data class LapakFilterState(
             selectedStatusLapak.size +
             selectedStatusPencairan.size +
             (if (minHarga != null || maxHarga != null) 1 else 0) +
-            (if (filterUkuran != "ALL") 1 else 0) +
             customFieldFilters.count { it.value.isNotBlank() }
 }
 
@@ -113,12 +81,9 @@ data class DraftLapakInput(
     val id: Long = 0,
     val nomorLapak: String = "",
     val jumlah: Int = 1,
-    val ukuran: String = "",
-    val satuanUkuran: String = "m²",
     val hargaPerLapak: String = "",
     val statusLapak: String = "dipesan",
-    val catatan: String = "",
-    val lokasi: String = "" // nama lokasi; "" berarti lokasi default
+    val catatan: String = ""
 )
 @Serializable
 data class DraftClientForm(
@@ -129,7 +94,6 @@ data class DraftClientForm(
     val catatan: String = "",
     val customFields: Map<String, String> = emptyMap(),
     val lapakInputs: List<DraftLapakInput> = listOf(DraftLapakInput()),
-    val lokasiInputs: List<LokasiLapak> = emptyList(),
     val hargaDefault: Long = 500_000L,
     val pakaiKalkulatorOtomatis: Boolean = true,
     /** Field lama (kompatibilitas draft). Nomor lapak kini diisi manual via [lapakInputs]. */

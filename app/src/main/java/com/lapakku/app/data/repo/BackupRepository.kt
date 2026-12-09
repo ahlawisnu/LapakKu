@@ -61,8 +61,6 @@ class BackupRepository @Inject constructor(
                     "nama_pelanggan",
                     "kontak",
                     "jenis_usaha",
-                    "ukuran",
-                    "satuan_ukuran",
                     "harga_per_lapak",
                     "status_lapak",
                     "status_pencairan",
@@ -77,8 +75,6 @@ class BackupRepository @Inject constructor(
                         item.namaPemilik,
                         item.kontakPemilik,
                         item.jenisUsaha,
-                        item.lapak.ukuran?.toString() ?: "",
-                        item.lapak.satuanUkuran,
                         item.harga.toString(),
                         item.statusLapak,
                         item.statusPencairan.label,
@@ -104,8 +100,6 @@ class BackupRepository @Inject constructor(
                 "nama_pelanggan",
                 "kontak",
                 "jenis_usaha",
-                "ukuran",
-                "satuan_ukuran",
                 "harga_per_lapak",
                 "status_lapak",
                 "catatan_lapak"
@@ -156,15 +150,13 @@ class BackupRepository @Inject constructor(
                 clients.map { listOf(it.id.toString(), it.nama, it.kontak, it.jenisUsaha, it.catatan, it.customFieldsJson) }
             )
             val lapakCsv = CsvUtils.toCsv(
-                listOf("id", "client_id", "nama_pelanggan", "nomor_lapak", "ukuran", "satuan_ukuran", "harga_per_lapak", "status_lapak", "catatan"),
+                listOf("id", "client_id", "nama_pelanggan", "nomor_lapak", "harga_per_lapak", "status_lapak", "catatan"),
                 lapak.map {
                     listOf(
                         it.id.toString(),
                         it.clientId.toString(),
                         clientMap[it.clientId]?.nama.orEmpty(),
                         it.nomorLapak,
-                        it.ukuran?.toString().orEmpty(),
-                        it.satuanUkuran,
                         it.hargaPerLapak.toString(),
                         it.statusLapak,
                         it.catatan
@@ -275,8 +267,6 @@ class BackupRepository @Inject constructor(
             val namaPelanggan: String,
             val kontak: String,
             val jenisUsaha: String,
-            val ukuran: Double?,
-            val satuan: String,
             val harga: Long,
             val statusLapak: String,
             val catatan: String,
@@ -298,8 +288,6 @@ class BackupRepository @Inject constructor(
             val nama = cell("nama_pelanggan")
             val jenis = cell("jenis_usaha").ifBlank { "Umum" }
             val kontak = cell("kontak")
-            val ukuran = cell("ukuran").replace(',', '.').toDoubleOrNull()
-            val satuan = cell("satuan_ukuran").ifBlank { "m²" }
             val harga = cell("harga_per_lapak").filter { it.isDigit() }.toLongOrNull() ?: 0L
             val rawStatus = cell("status_lapak").lowercase()
             val status = if (rawStatus in listOf("dipesan", "aktif", "kosong", "nonaktif")) rawStatus else "dipesan"
@@ -359,8 +347,6 @@ class BackupRepository @Inject constructor(
                     namaPelanggan = nama,
                     kontak = kontak,
                     jenisUsaha = jenis,
-                    ukuran = ukuran,
-                    satuan = satuan,
                     harga = harga,
                     statusLapak = status,
                     catatan = catatan,
@@ -392,8 +378,6 @@ class BackupRepository @Inject constructor(
                         val old = item.existingLapak!!
                         dao.updateLapak(
                             old.copy(
-                                ukuran = item.ukuran,
-                                satuanUkuran = item.satuan,
                                 hargaPerLapak = item.harga,
                                 statusLapak = item.statusLapak,
                                 catatan = item.catatan,
@@ -441,8 +425,6 @@ class BackupRepository @Inject constructor(
                         clientId = client.id,
                         nomorLapak = item.nomorLapak,
                         nomorLapakNormalized = item.normalizedNomor,
-                        ukuran = item.ukuran,
-                        satuanUkuran = item.satuan,
                         hargaPerLapak = item.harga,
                         statusLapak = item.statusLapak,
                         catatan = item.catatan,

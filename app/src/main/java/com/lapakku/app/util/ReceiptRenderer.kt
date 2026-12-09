@@ -6,8 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import com.lapakku.app.domain.model.ClientSummary
-import com.lapakku.app.domain.model.KEY_LOKASI
-import com.lapakku.app.domain.model.decodeLokasiList
 import kotlin.math.ceil
 
 /**
@@ -30,7 +28,6 @@ object ReceiptRenderer {
         width: Int = 1080,
         paidAmount: Long = 0L
     ): Bitmap {
-        val lokasiList = decodeLokasiList(summary.customFields[KEY_LOKASI])
         val lines = buildList {
             add(Line("KWITANSI PEMBAYARAN", "", big = true, bold = true))
             add(Line("LapakKu", "", bold = true))
@@ -41,18 +38,6 @@ object ReceiptRenderer {
             add(Line("Kontak", summary.client.kontak))
             add(Line("Jenis Usaha", summary.client.jenisUsaha))
             add(Line("", ""))
-            if (lokasiList.isNotEmpty()) {
-                add(Line("LOKASI & KAPASITAS", "", bold = true))
-                lokasiList.forEach { loc ->
-                    add(
-                        Line(
-                            loc.nama.ifBlank { "Lokasi" },
-                            "${loc.jumlahDipesan}/${loc.kapasitas} lapak • ${Formatters.formatRupiah(loc.hargaPerLapak)}/lapak"
-                        )
-                    )
-                }
-                add(Line("", ""))
-            }
             add(Line("DAFTAR LAPAK (${summary.jumlahLapak})", "", bold = true))
             summary.lapakList.forEach { lapak ->
                 add(Line(lapak.nomorLapak, Formatters.formatRupiah(lapak.hargaPerLapak)))
@@ -105,6 +90,13 @@ object ReceiptRenderer {
             textSize = 46f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
+        // Nilai besar (PEMBAYARAN KALI INI) wajib rata kanan agar tidak keluar dari kanvas.
+        val bigValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 46f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+        }
         val dividerPaint = Paint().apply { color = Color.rgb(220, 220, 220); strokeWidth = 2f }
 
         var y = titleTop + padding
@@ -112,7 +104,7 @@ object ReceiptRenderer {
             when {
                 line.big -> {
                     canvas.drawText(line.label, padding, y, bigPaint)
-                    if (line.value.isNotBlank()) canvas.drawText(line.value, width - padding, y, bigPaint)
+                    if (line.value.isNotBlank()) canvas.drawText(line.value, width - padding, y, bigValuePaint)
                     y += bigLineHeight
                 }
                 line.label.isEmpty() && line.value.isEmpty() -> {

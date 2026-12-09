@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
         PencairanEntity::class,
         CustomFieldDefEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(MapTypeConverter::class)
@@ -33,6 +33,13 @@ abstract class LapakDatabase : RoomDatabase() {
                 LapakDatabase::class.java,
                 "lapakku_database.db"
             )
+                // v1 -> v2: hapus kolom ukuran & satuan_ukuran (data lapak tetap dipertahankan).
+                .addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE lapak DROP COLUMN ukuran")
+                        db.execSQL("ALTER TABLE lapak DROP COLUMN satuanUkuran")
+                    }
+                })
                 .fallbackToDestructiveMigration()
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
@@ -94,8 +101,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c1,
                         nomorLapak = "A-01",
                         nomorLapakNormalized = Formatters.normalizeNomor("A-01"),
-                        ukuran = 12.0,
-                        satuanUkuran = "m²",
                         hargaPerLapak = 500_000L,
                         statusLapak = "aktif",
                         catatan = "Area dapur",
@@ -106,8 +111,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c1,
                         nomorLapak = "A-02",
                         nomorLapakNormalized = Formatters.normalizeNomor("A-02"),
-                        ukuran = 12.0,
-                        satuanUkuran = "m²",
                         hargaPerLapak = 500_000L,
                         statusLapak = "aktif",
                         catatan = "Area makan",
@@ -118,8 +121,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c1,
                         nomorLapak = "A-10",
                         nomorLapakNormalized = Formatters.normalizeNomor("A-10"),
-                        ukuran = 9.0,
-                        satuanUkuran = "m²",
                         hargaPerLapak = 500_000L,
                         statusLapak = "dipesan",
                         catatan = "Tambahan gudang",
@@ -157,8 +158,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c2,
                         nomorLapak = "B-2",
                         nomorLapakNormalized = Formatters.normalizeNomor("B-2"),
-                        ukuran = 15.0,
-                        satuanUkuran = "m²",
                         hargaPerLapak = 750_000L,
                         statusLapak = "aktif",
                         createdAt = now - 3 * dayMs,
@@ -168,8 +167,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c2,
                         nomorLapak = "B-10",
                         nomorLapakNormalized = Formatters.normalizeNomor("B-10"),
-                        ukuran = 15.0,
-                        satuanUkuran = "m²",
                         hargaPerLapak = 750_000L,
                         statusLapak = "aktif",
                         createdAt = now - 3 * dayMs,
@@ -205,8 +202,6 @@ abstract class LapakDatabase : RoomDatabase() {
                         clientId = c3,
                         nomorLapak = "C-3",
                         nomorLapakNormalized = Formatters.normalizeNomor("C-3"),
-                        ukuran = 2.0,
-                        satuanUkuran = "unit",
                         hargaPerLapak = 400_000L,
                         statusLapak = "dipesan",
                         createdAt = now - 1 * dayMs,

@@ -60,10 +60,7 @@ import com.lapakku.app.data.local.SettingsDataStore
 import com.lapakku.app.data.repo.LapakRepository
 import com.lapakku.app.domain.model.DraftClientForm
 import com.lapakku.app.domain.model.DraftLapakInput
-import com.lapakku.app.domain.model.KEY_LOKASI
-import com.lapakku.app.domain.model.LokasiLapak
 import com.lapakku.app.domain.model.SaveResult
-import com.lapakku.app.domain.model.decodeLokasiList
 import com.lapakku.app.util.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +105,6 @@ class ClientFormViewModel @Inject constructor(
             if (editingClientId != null) {
                 val summary = repository.getClientSummaryOnce(editingClientId)
                 if (summary != null) {
-                    val lokasiList = decodeLokasiList(summary.customFields[KEY_LOKASI])
                     _form.value = DraftClientForm(
                         editingClientId = editingClientId,
                         nama = summary.client.nama,
@@ -118,13 +114,10 @@ class ClientFormViewModel @Inject constructor(
                         customFields = summary.customFields,
                         hargaDefault = defaultPrice,
                         jumlahLapak = summary.lapakList.size.coerceAtLeast(1),
-                        lokasiInputs = lokasiList.ifEmpty { listOf(LokasiLapak()) },
                         lapakInputs = summary.lapakList.map {
                             DraftLapakInput(
                                 id = it.id,
                                 nomorLapak = it.nomorLapak,
-                                ukuran = it.ukuran?.toString() ?: "",
-                                satuanUkuran = it.satuanUkuran,
                                 hargaPerLapak = it.hargaPerLapak.toString(),
                                 statusLapak = it.statusLapak,
                                 catatan = it.catatan
@@ -141,8 +134,7 @@ class ClientFormViewModel @Inject constructor(
                 if (restored != null && restored.editingClientId == null) {
                     // Selaraskan harga default terbaru dari pengaturan saat kalkulator aktif
                     val base = restored.copy(
-                        jumlahLapak = restored.lapakInputs.size.coerceAtLeast(1),
-                        lokasiInputs = restored.lokasiInputs.ifEmpty { listOf(LokasiLapak()) }
+                        jumlahLapak = restored.lapakInputs.size.coerceAtLeast(1)
                     )
                     _form.value = if (base.pakaiKalkulatorOtomatis) {
                         base.copy(
@@ -154,7 +146,6 @@ class ClientFormViewModel @Inject constructor(
                     _form.value = DraftClientForm(
                         hargaDefault = defaultPrice,
                         jumlahLapak = 1,
-                        lokasiInputs = listOf(LokasiLapak()),
                         lapakInputs = listOf(DraftLapakInput(hargaPerLapak = defaultPrice.toString()))
                     )
                 }
@@ -179,33 +170,6 @@ class ClientFormViewModel @Inject constructor(
                 hargaDefault = defaultPrice,
                 lapakInputs = next.lapakInputs.map { it.copy(hargaPerLapak = defaultPrice.toString()) }
             ) else next
-        }
-    }
-
-    fun addLokasi() {
-        updateForm { it.copy(lokasiInputs = it.lokasiInputs + LokasiLapak()) }
-    }
-
-    fun updateLokasiAt(index: Int, transform: (LokasiLapak) -> LokasiLapak) {
-        updateForm { current ->
-            current.copy(
-                lokasiInputs = current.lokasiInputs.mapIndexed { i, item ->
-                    if (i == index) transform(item) else item
-                }
-            )
-        }
-    }
-
-    fun removeLokasiAt(index: Int) {
-        val namaLokasi = _form.value.lokasiInputs.getOrNull(index)?.nama
-        updateForm { current ->
-            current.copy(
-                lokasiInputs = current.lokasiInputs.filterIndexed { i, _ -> i != index },
-                lapakInputs = if (namaLokasi.isNullOrBlank()) current.lapakInputs
-                else current.lapakInputs.map {
-                    if (it.lokasi == namaLokasi) it.copy(lokasi = "") else it
-                }
-            )
         }
     }
 
@@ -281,7 +245,6 @@ class ClientFormViewModel @Inject constructor(
                 val qty = row.jumlah.coerceAtLeast(1)
                 row.copy(
                     jumlah = qty,
-                    satuanUkuran = row.satuanUkuran.ifBlank { "m" },
                     hargaPerLapak = (satuan * qty).toString(),
                     statusLapak = "dipesan"
                 )
@@ -295,7 +258,6 @@ class ClientFormViewModel @Inject constructor(
                 catatan = current.catatan,
                 customFields = current.customFields,
                 lapakInputs = manualInputs,
-                lokasiInputs = current.lokasiInputs,
                 hargaDefault = current.hargaDefault,
                 pakaiKalkulatorOtomatis = current.pakaiKalkulatorOtomatis
             )
@@ -521,7 +483,7 @@ fun ClientFormScreen(
                 }
             }
 
-            // Nomor Lapak: diisi manual (pelanggan memilih lokasi acak di lapangan)
+            // Nomor Lapak: diisi manual oleh pelanggan
             Text("Nomor Lapak", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 "Tulis nomor lapak yang dipilih, misal A1, B3, C7. Bisa lebih dari satu.",

@@ -247,8 +247,6 @@ fun ClientDetailScreen(
                                 Spacer(Modifier.width(8.dp))
                                 StatusLapakBadge(lapak.statusLapak)
                             }
-                            val sizeInfo = lapak.ukuran?.let { "Ukuran: $it ${lapak.satuanUkuran}" } ?: "Tanpa ukuran"
-                            Text(sizeInfo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(Formatters.formatRupiah(lapak.hargaPerLapak), fontWeight = FontWeight.Bold)
                     }

@@ -96,7 +96,7 @@ fun SignatureCanvas(
                 }
             ) { Text("Hapus") }
             OutlinedButton(
-                onClick = { onBitmapChanged(renderBitmap(paths, stroke = strokeColor.toArgb())) }
+                onClick = { onBitmapChanged(renderBitmap(paths, stroke = android.graphics.Color.BLACK)) }
             ) { Text("Pakai") }
         }
     }

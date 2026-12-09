@@ -45,8 +45,6 @@ data class LapakEntity(
     val clientId: Long,
     val nomorLapak: String,
     val nomorLapakNormalized: String,
-    val ukuran: Double? = null,
-    val satuanUkuran: String = "m²", // "m²" | "m" | "unit"
     val hargaPerLapak: Long,
     val statusLapak: String = "dipesan", // "dipesan" | "aktif" | "kosong" | "nonaktif"
     val catatan: String = "",

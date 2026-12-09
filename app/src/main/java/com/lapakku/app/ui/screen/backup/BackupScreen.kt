@@ -147,7 +147,7 @@ class BackupViewModel @Inject constructor(
                     // JSON FullBackupSnapshot
                     val snapshot = json.decodeFromString<FullBackupSnapshot>(trimmed)
                     val clientMap = snapshot.clients.associateBy { it.id }
-                    val syntheticHeaders = listOf("nomor_lapak", "nama_pelanggan", "kontak", "jenis_usaha", "ukuran", "satuan_ukuran", "harga_per_lapak", "status_lapak", "catatan_lapak")
+                    val syntheticHeaders = listOf("nomor_lapak", "nama_pelanggan", "kontak", "jenis_usaha", "harga_per_lapak", "status_lapak", "catatan_lapak")
                     val rows = snapshot.lapak.map { l ->
                         val c = clientMap[l.clientId]
                         listOf(
@@ -155,8 +155,6 @@ class BackupViewModel @Inject constructor(
                             c?.nama ?: "Pelanggan",
                             c?.kontak.orEmpty(),
                             c?.jenisUsaha ?: "Umum",
-                            l.ukuran?.toString().orEmpty(),
-                            l.satuanUkuran,
                             l.hargaPerLapak.toString(),
                             l.statusLapak,
                             l.catatan
@@ -193,8 +191,6 @@ class BackupViewModel @Inject constructor(
                 h.contains("nama") || h.contains("pelanggan") || h.contains("client") -> map.putIfAbsent("nama_pelanggan", idx)
                 h.contains("kontak") || h.contains("hp") || h.contains("telp") -> map.putIfAbsent("kontak", idx)
                 h.contains("jenis") || h.contains("usaha") -> map.putIfAbsent("jenis_usaha", idx)
-                h == "ukuran" || h.contains("luas") -> map.putIfAbsent("ukuran", idx)
-                h.contains("satuan") -> map.putIfAbsent("satuan_ukuran", idx)
                 h.contains("harga") || h.contains("tarif") -> map.putIfAbsent("harga_per_lapak", idx)
                 h == "status" || h.contains("status_lapak") -> map.putIfAbsent("status_lapak", idx)
                 h.contains("catatan") -> map.putIfAbsent("catatan_lapak", idx)
@@ -349,7 +345,6 @@ fun BackupScreen(
                                 "nama_pelanggan" to "Nama Pelanggan *",
                                 "jenis_usaha" to "Jenis Usaha",
                                 "kontak" to "Kontak",
-                                "ukuran" to "Ukuran",
                                 "harga_per_lapak" to "Harga Sewa",
                                 "status_lapak" to "Status Lapak"
                             )

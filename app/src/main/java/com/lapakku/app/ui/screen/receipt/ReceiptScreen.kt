@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -140,6 +141,7 @@ fun ReceiptScreen(
 
     var selectedClient by remember { mutableStateOf<ClientSummary?>(null) }
     var expanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var paidText by remember { mutableStateOf("") }
     var drawnSignature by remember { mutableStateOf<Bitmap?>(null) }
 
@@ -190,11 +192,35 @@ fun ReceiptScreen(
                         Text(selectedClient?.client?.nama ?: "— pilih pelanggan —")
                     }
                     if (expanded) {
-                        clients.forEach { summary ->
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            label = { Text("Cari pelanggan") },
+                            placeholder = { Text("Nama, kontak, atau jenis usaha") },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = "Cari") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val query = searchQuery.trim()
+                        val filteredClients = clients.filter { summary ->
+                            query.isEmpty() ||
+                                summary.client.nama.contains(query, ignoreCase = true) ||
+                                summary.client.kontak.contains(query, ignoreCase = true) ||
+                                summary.client.jenisUsaha.contains(query, ignoreCase = true)
+                        }
+                        if (filteredClients.isEmpty()) {
+                            Text(
+                                "Tidak ada pelanggan yang cocok.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        filteredClients.forEach { summary ->
                             OutlinedButton(
                                 onClick = {
                                     selectedClient = summary
                                     expanded = false
+                                    searchQuery = ""
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -203,14 +229,20 @@ fun ReceiptScreen(
                         }
                     }
                     OutlinedTextField(
-                        value = paidText,
-                        onValueChange = { paidText = it.filter { c -> c.isDigit() } },
+                        value = Formatters.formatAngka(paidText),
+                        onValueChange = { input ->
+                            // Simpan hanya digit; tampilan diberi pemisah ribuan agar tidak keluar dari bingkai.
+                            paidText = input.filter { it.isDigit() }.take(15)
+                        },
                         label = { Text("Nominal Bayar Kali Ini (Rp, opsional)") },
+                        placeholder = { Text("0") },
+                        prefix = { Text("Rp ") },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        maxLines = 1
                     )
                 }
             }

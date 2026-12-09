@@ -227,15 +227,13 @@ class LapakListViewModel @Inject constructor(
     fun updateSingleLapak(
         lapak: LapakEntity,
         nomor: String,
-        ukuran: Double?,
-        satuan: String,
         harga: Long,
         status: String,
         catatan: String,
         onResult: (SaveResult) -> Unit
     ) {
         viewModelScope.launch {
-            val res = repository.updateSingleLapak(lapak, nomor, ukuran, satuan, harga, status, catatan)
+            val res = repository.updateSingleLapak(lapak, nomor, harga, status, catatan)
             onResult(res)
         }
     }
@@ -284,19 +282,12 @@ class LapakListViewModel @Inject constructor(
             val minHargaMatch = filter.minHarga == null || item.harga >= filter.minHarga
             val maxHargaMatch = filter.maxHarga == null || item.harga <= filter.maxHarga
 
-            val ukuranMatch = when (filter.filterUkuran) {
-                "ADA" -> item.lapak.ukuran != null && item.lapak.ukuran > 0.0
-                "TIDAK_ADA" -> item.lapak.ukuran == null || item.lapak.ukuran == 0.0
-                else -> true
-            }
-
             val cfMatch = filter.customFieldFilters.all { (key, expectedVal) ->
                 if (expectedVal.isBlank()) true
                 else item.customFields[key]?.equals(expectedVal, ignoreCase = true) == true
             }
-
             queryMatch && jenisMatch && statusLapakMatch && statusCairMatch &&
-                minHargaMatch && maxHargaMatch && ukuranMatch && cfMatch
+                minHargaMatch && maxHargaMatch && cfMatch
         }
 
         return when (filter.sortOption) {
@@ -530,14 +521,6 @@ fun LapakListScreen(
                             trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         )
                     }
-                    if (state.filterState.filterUkuran != "ALL") {
-                        InputChip(
-                            selected = true,
-                            onClick = { viewModel.updateFilter { it.copy(filterUkuran = "ALL") } },
-                            label = { Text("Ukuran: ${state.filterState.filterUkuran}") },
-                            trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                    }
                     state.filterState.customFieldFilters.filter { it.value.isNotBlank() }.forEach { (k, v) ->
                         InputChip(
                             selected = true,
@@ -686,8 +669,8 @@ fun LapakListScreen(
         EditSingleLapakDialog(
             item = target,
             onDismiss = { editingLapak = null },
-            onSave = { nomor, ukuran, satuan, harga, status, catatan ->
-                viewModel.updateSingleLapak(target.lapak, nomor, ukuran, satuan, harga, status, catatan) { res ->
+            onSave = { nomor, harga, status, catatan ->
+                viewModel.updateSingleLapak(target.lapak, nomor, harga, status, catatan) { res ->
                     scope.launch {
                         when (res) {
                             is SaveResult.Success -> {
@@ -858,9 +841,8 @@ private fun LapakItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val ukuranText = item.lapak.ukuran?.let { " • $it ${item.lapak.satuanUkuran}" } ?: ""
                 Text(
-                    text = buildHighlightedText("${item.jenisUsaha}$ukuranText", searchQuery),
+                    text = buildHighlightedText(item.jenisUsaha, searchQuery),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -977,18 +959,6 @@ private fun LapakFilterBottomSheet(
                 )
             }
 
-            // Kelengkapan Ukuran
-            Text("Data Ukuran Lapak", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ALL" to "Semua", "ADA" to "Ada Ukuran", "TIDAK_ADA" to "Tanpa Ukuran").forEach { (code, label) ->
-                    FilterChip(
-                        selected = draft.filterUkuran == code,
-                        onClick = { draft = draft.copy(filterUkuran = code) },
-                        label = { Text(label) }
-                    )
-                }
-            }
-
             // Custom Field Dinamis (SELECT / BOOLEAN)
             customFields.forEach { def ->
                 Text(def.label, style = MaterialTheme.typography.labelLarge)
@@ -1046,11 +1016,9 @@ private fun LapakFilterBottomSheet(
 private fun EditSingleLapakDialog(
     item: LapakRowItem,
     onDismiss: () -> Unit,
-    onSave: (String, Double?, String, Long, String, String) -> Unit
+    onSave: (String, Long, String, String) -> Unit
 ) {
     var nomor by remember { mutableStateOf(item.nomorLapak) }
-    var ukuran by remember { mutableStateOf(item.lapak.ukuran?.toString() ?: "") }
-    var satuan by remember { mutableStateOf(item.lapak.satuanUkuran) }
     var harga by remember { mutableStateOf(item.harga.toString()) }
     var status by remember { mutableStateOf(item.statusLapak) }
     var catatan by remember { mutableStateOf(item.lapak.catatan) }
@@ -1071,22 +1039,6 @@ private fun EditSingleLapakDialog(
                     label = { Text("Nomor Lapak *") },
                     singleLine = true
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = ukuran,
-                        onValueChange = { ukuran = it },
-                        label = { Text("Ukuran") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = satuan,
-                        onValueChange = { satuan = it },
-                        label = { Text("Satuan") },
-                        modifier = Modifier.weight(0.7f),
-                        singleLine = true
-                    )
-                }
                 OutlinedTextField(
                     value = harga,
                     onValueChange = { harga = it.filter { ch -> ch.isDigit() } },
@@ -1114,8 +1066,6 @@ private fun EditSingleLapakDialog(
             Button(onClick = {
                 onSave(
                     nomor,
-                    ukuran.replace(',', '.').toDoubleOrNull(),
-                    satuan.ifBlank { "m²" },
                     harga.toLongOrNull() ?: 0L,
                     status,
                     catatan

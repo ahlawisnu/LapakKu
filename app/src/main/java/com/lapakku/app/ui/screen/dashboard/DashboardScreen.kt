@@ -42,9 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lapakku.app.data.repo.LapakRepository
-import com.lapakku.app.domain.model.KEY_LOKASI
 import com.lapakku.app.domain.model.ClientSummary
-import com.lapakku.app.domain.model.decodeLokasiList
 import com.lapakku.app.ui.component.StatusPencairanBadge
 import com.lapakku.app.util.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,8 +58,6 @@ data class DashboardUiState(
     val totalNilai: Long = 0L,
     val sudahDicairkan: Long = 0L,
     val sisaBelumDicairkan: Long = 0L,
-    val totalLokasi: Int = 0,
-    val kapasitasLokasi: Int = 0,
     val lapakPerJenisUsaha: List<Pair<String, Int>> = emptyList(),
     val terbaruClients: List<ClientSummary> = emptyList()
 )
@@ -78,9 +74,6 @@ class DashboardViewModel @Inject constructor(
             val totalNilai = clients.sumOf { it.totalHarga }
             val sudahCair = clients.sumOf { it.sudahDicairkan }
             val sisa = (totalNilai - sudahCair).coerceAtLeast(0L)
-
-            val semuaLokasi = clients.flatMap { decodeLokasiList(it.customFields[KEY_LOKASI]) }
-
             val byJenis = clients
                 .groupBy { it.client.jenisUsaha }
                 .mapValues { entry -> entry.value.sumOf { it.jumlahLapak } }
@@ -93,8 +86,6 @@ class DashboardViewModel @Inject constructor(
                 totalNilai = totalNilai,
                 sudahDicairkan = sudahCair,
                 sisaBelumDicairkan = sisa,
-                totalLokasi = semuaLokasi.size,
-                kapasitasLokasi = semuaLokasi.sumOf { it.kapasitas },
                 lapakPerJenisUsaha = byJenis,
                 terbaruClients = clients.take(5)
             )
@@ -166,32 +157,6 @@ fun DashboardScreen(
                         value = "${state.jumlahLapakTerpesan}",
                         modifier = Modifier.weight(1f)
                     )
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Lokasi & Kapasitas", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                "${state.totalLokasi} lokasi • ${state.kapasitasLokasi} lapak",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Kapasitas kini diatur per lokasi pada form pelanggan.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
 
