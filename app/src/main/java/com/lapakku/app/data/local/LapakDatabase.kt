@@ -27,8 +27,7 @@ abstract class LapakDatabase : RoomDatabase() {
 
     companion object {
         fun build(context: Context): LapakDatabase {
-            lateinit var instance: LapakDatabase
-            instance = Room.databaseBuilder(
+            val instance = Room.databaseBuilder(
                 context.applicationContext,
                 LapakDatabase::class.java,
                 "lapakku_database.db"
@@ -36,20 +35,30 @@ abstract class LapakDatabase : RoomDatabase() {
                 // v1 -> v2: hapus kolom ukuran & satuan_ukuran (data lapak tetap dipertahankan).
                 .addMigrations(object : androidx.room.migration.Migration(1, 2) {
                     override fun migrate(db: SupportSQLiteDatabase) {
-                        db.execSQL("ALTER TABLE lapak DROP COLUMN ukuran")
-                        db.execSQL("ALTER TABLE lapak DROP COLUMN satuanUkuran")
+                        // DROP COLUMN hanya didukung SQLite >= 3.35. Cek dulu kolom ada.
+                        val cols = db.query("PRAGMA table_info(lapak)").use { c ->
+                            val out = mutableListOf<String>()
+                            while (c.moveToNext()) {
+                                val i = c.getColumnIndex("name")
+                                if (i >= 0) out.add(c.getString(i))
+                            }
+                            out
+                        }
+                        if (cols.contains("ukuran")) db.execSQL("ALTER TABLE lapak DROP COLUMN ukuran")
+                        if (cols.contains("satuanUkuran")) db.execSQL("ALTER TABLE lapak DROP COLUMN satuanUkuran")
                     }
                 })
                 .fallbackToDestructiveMigration()
-                .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        CoroutineScope(Dispatchers.IO).launch {
-                            seedInitialData(instance.lapakDao())
-                        }
-                    }
-                })
                 .build()
+            // Seed setelah database benar-benar terbangun (instance valid),
+            // bukan di callback onCreate yang berisiko race condition.
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    seedInitialData(instance.lapakDao())
+                } catch (e: Exception) {
+                    android.util.Log.e("LapakKu", "Seed gagal: ${'$'}{e.message}", e)
+                }
+            }
             return instance
         }
 
