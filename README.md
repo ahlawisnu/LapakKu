@@ -1,111 +1,90 @@
-# LapakKu — Aplikasi Manajemen Penyewa Lapak (Offline Android)
+# LapakKu 🛒
 
+**Aplikasi Manajemen Toko & E-Commerce Modern berbasis Android**
 
-![mode gelap](https://raw.githubusercontent.com/ahlawisnu/LapakKu/refs/heads/main/assets/img/ResizedImage_7484.png)
-![Mode terang](https://raw.githubusercontent.com/ahlawisnu/LapakKu/39b7f66dcc556de89b85e4d55f4ea984869899e2/assets/img/ResizedImage_2588.png)
+![Kotlin](https://img.shields.io/badge/Kotlin-v1.9+-purple.svg)
+![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20(7.0)-green.svg)
+![Platform](https://img.shields.io/badge/Platform-Android-blue.svg)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
-Aplikasi Android native berbasis Kotlin, Jetpack Compose, Room (SQLite), Hilt, dan Storage Access Framework (SAF) untuk pencatatan penyewa lapak, nilai tagihan, pencairan dana, serta pencarian/filter cepat.
+---
 
-## Download APK
+## ✨ Tentang LapakKu
 
-APK siap install (signed, v2+v3) tersedia di halaman Releases:
+LapakKu adalah aplikasi manajemen bisnis ringan yang dirancang khusus untuk UMKM dan penjual pasar tradisional. Aplikasi ini membantu pengguna mengelola pelanggan, katalog produk ("Lapak"), dan mencetak kwitansi penjualan secara digital dengan mudah menggunakan antarmuka modern berbasis **Jetpack Compose**.
 
-**https://github.com/ahlawisnu/LapakKu/releases/latest**
+Proyek ini dibangun dengan mengikuti prinsip **Modern Android Development (MAD)**, menggabungkan arsitektur bersih, modularitas, dan library terbaru di ekosistem Android.
 
-- `LapakKu-1.0.2-release.apk` - signed, minSdk 24 (Android 7.0+)
-- Signature: `CN=LapakKu, O=LapakKu, C=ID`
+## 🏗️ Arsitektur
 
-### Riwayat Versi
-- **1.0.2** — Rilis otomatis via CI: signing debug & release terpisah, APK dirilis dengan nama versi.
-- **1.0.1** — Perbaikan: form tidak lagi tertutup keyboard saat mengisi kolom di bagian bawah.
-- **1.0.0** — Rilis pertama.
+Menggunakan pola arsitektur yang scalable dan maintainable:
+*   **MVVM (Model-View-ViewModel)** untuk memisahkan logika bisnis dan UI.
+*   **Dependency Injection** menggunakan **Hilt**.
+*   **Clean Code principles** dengan pemisahan jelas antara `data`, `domain`, dan `presentation`.
 
-## Cara Build & Menjalankan
-1. Buka folder proyek `LapakKu` di **Android Studio Ladybug (2024.2)** atau versi lebih baru dengan JDK 17.
-2. Pastikan koneksi internet aktif saat pertama kali Gradle mengunduh dependensi (`Room`, `Hilt`, `Compose BOM`, `Kotlinx Serialization`).
-3. Jalankan pada emulator atau perangkat Android dengan **minSdk 24 (Android 7.0)** hingga **targetSdk 35 (Android 15)**.
+## 🧰 Tech Stack
 
-## Signing (Debug & Release Terpisah)
+Aplikasi ini didukung oleh teknologi terdepan dalam pengembangan Android:
 
-Proyek ini memakai **dua keystore berbeda**: satu untuk build `debug`, satu untuk `release`
-(sehingga aplikasi debug & release bisa terpasang berdampingan).
+| Kategori | Teknologi |
+|----------|-----------|
+| **Bahasa** | Kotlin 100% |
+| **UI Toolkit** | Jetpack Compose + Material Design 3 |
+| **DI Framework** | Google Hilt |
+| **Database** | Room (SQLite wrapper) |
+| **Async** | Kotlin Coroutines & Flow |
+| **Codegen** | KSP (Kotlin Symbol Processing) |
+| **Navigation** | Jetpack Compose Navigation |
+| **Storage** | DataStore (Preferences) |
 
-| Build | Package ID | Signing |
-|---|---|---|
-| debug | `com.lapakku.app.debug` | keystore debug (`CN=Android Debug`) |
-| release | `com.lapakku.app` | keystore release (`CN=LapakKu`) |
+## 📱 Fitur Utama
 
-### Menjalankan build lokal
+*   **Dashboard Analitik**: Ringkasan penjualan, jumlah pelanggan aktif, dan stok produk secara real-time.
+*   **Manajemen Pelanggan**: CRUD data pelanggan, riwayat belanja, dan pencarian cepat.
+*   **Katalog Produk (Lapak)**: Tambah produk baru, set harga, kategori, dan foto produk.
+*   **Sistem Pembayaran & Kwitansi**: Generate struk pembayaran otomatis yang dapat diunduh sebagai PDF/JPG.
+*   **Pengaturan Kustom**: Pengaturan toko (nama, alamat, logo) dan field kustom untuk pesanan spesial.
+*   **Mode Gelap/Terang**: Mendukung tema sistem dan manual switching.
+
+## 📦 Instalasi & Build
+
+### Prasyarat
+*   Android Studio Hedgehog atau terbaru.
+*   JDK 17+.
+*   Gradle 8.9+.
+
+### Cara Run di Device/Simulator
+1. Clone repositori ini:
+   ```bash
+   git clone https://github.com/ahlawisnu/LapkKu.git
+   cd LapkKu
+   ```
+2. Buka project di Android Studio.
+3. Pastikan Android SDK Platform **35 (Android 15.0)** terinstall.
+4. Klik tombol **Run** ▶️ pada toolbar Android Studio.
+
+### Build Manual (CLI)
 ```bash
-./gradlew assembleDebug     # -> app/build/outputs/apk/debug/app-debug.apk (signed)
-./gradlew assembleRelease   # -> app/build/outputs/apk/release/app-release.apk (signed)
-./gradlew signingInfo       # cek status konfigurasi signing
+./gradlew assembleDebug    # Untuk Debug APK
+./gradlew assembleRelease  # Untuk Release APK (Perlu signing config)
 ```
 
-### Mengisi kredensial
-Kredensial dibaca dari (prioritas tertinggi lebih dulu):
-1. **Variabel environment** — dipakai otomatis oleh CI:
-   `DEBUG_KEYSTORE_PATH`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, `DEBUG_KEY_PASSWORD`,
-   `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
-2. **`signing.properties`** (root proyek, **tidak di-commit**) — salin dari `signing.properties.example`
+## 📸 Preview
 
-> ⚠️ Jangan pernah meng-commit `signing.properties`, `*.jks`, atau `*.keystore`.
-> Semuanya sudah masuk `.gitignore`.
+*(Screenshots placeholder untuk dashboard, daftar lapak, dan input transaksi)*
 
-### CI/CD (GitHub Actions)
-Workflow `.github/workflows/android-build.yml` otomatis:
-- membangun **debug** & **release** APK pada setiap push/PR ke `main`,
-- men-decode keystore dari repository secrets (`*_KEYSTORE_BASE64`),
-- menampilkan SHA-256 di ringkasan build,
-- mengunggah APK sebagai artifact.
+## 🤝 Kontribusi
 
-Secrets yang diperlukan (Settings → Secrets and variables → Actions):
+Kontribusi sangat diperbolehkan! Jika Anda menemukan bug atau memiliki saran fitur baru:
+1. Fork the Repository
+2. Create your Feature Branch (`git checkout -b feature/AwesomeFeature`)
+3. Commit your Changes (`git commit -m 'Add some AwesomeFeature'`)
+4. Push to the Branch (`git push origin feature/AwesomeFeature`)
+5. Open a Pull Request
 
-| Secret | Isi |
-|---|---|
-| `DEBUG_KEYSTORE_BASE64` | keystore debug dalam base64 |
-| `DEBUG_KEYSTORE_PASSWORD` | password keystore debug |
-| `DEBUG_KEY_ALIAS` | alias key debug |
-| `DEBUG_KEY_PASSWORD` | password key debug |
-| `RELEASE_KEYSTORE_BASE64` | keystore release dalam base64 |
-| `RELEASE_KEYSTORE_PASSWORD` | password keystore release |
-| `RELEASE_KEY_ALIAS` | alias key release |
-| `RELEASE_KEY_PASSWORD` | password key release |
+## 📄 Lisensi
 
-Untuk merilis APK ke halaman Releases, cukup buat tag:
-```bash
-git tag v1.0.2 && git push origin v1.0.2
-```
+Proyek ini dilisensikan di bawah **Apache License 2.0**. Lihat file [LICENSE](LICENSE) untuk detailnya.
 
-## Fitur Utama & Alur Penggunaan
-1. **Dashboard**: Menampilkan ringkasan KPI (total pelanggan, lapak terpakai vs kapasitas, total nilai sewa, dana dicairkan, sisa tagihan), grafik batang per jenis usaha, dan 5 pelanggan terbaru.
-2. **Daftar Lapak (Pencarian Utama)**:
-   - Pencarian tunggal mencocokkan nama, kontak, jenis usaha, dan nomor lapak secara real-time (debounce 250ms) dengan normalisasi tanda baca (`"a 01"` menemukan `"A-01"`) serta highlight teks cocok.
-   - Filter berlapis (AND): Jenis Usaha, Status Lapak, Status Pencairan, Rentang Harga, Kelengkapan Ukuran, dan Custom Field (`SELECT`/`BOOLEAN`).
-   - Status pencarian & filter otomatis tersimpan di DataStore dan dipulihkan saat layar dibuka kembali.
-   - Mendukung mode **Per Lapak** vs **Per Pelanggan** (expand/collapse), seleksi massal (hapus/ubah status), dan **Export CSV** khusus baris hasil filter.
-3. **Pelanggan & Form Dinamis**:
-   - Satu pelanggan dapat memiliki banyak lapak dengan validasi keunikan nomor lapak secara global maupun intra-form.
-   - Auto-save draft otomatis ke DataStore saat menambah pelanggan baru.
-   - Hapus pelanggan dilengkapi fitur **UNDO** via Snackbar yang memulihkan pelanggan beserta seluruh lapak dan pencairannya.
-4. **Custom Field Dinamis**: Tambah, edit, hapus, dan atur urutan field tambahan (`TEXT`, `NUMBER`, `CURRENCY`, `DATE`, `SELECT`, `BOOLEAN`).
-5. **Import / Export & Backup ZIP (SAF)**:
-   - Tidak menggunakan path hardcoded `/sdcard`, sepenuhnya kompatibel dengan Scoped Storage Android 11+.
-   - Wizard import 3 langkah dengan auto-detect header dan opsi konflik (`Lewati duplikat`, `Perbarui data lama`, `Batalkan semua`).
-
-## Format CSV yang Didukung
-Gunakan tombol **Unduh Template CSV** di menu Import & Export untuk mendapatkan contoh siap pakai. Kolom standar:
-- `nomor_lapak` (Wajib, unik global)
-- `nama_pelanggan` (Wajib; baris dengan nama pelanggan sama otomatis digabung ke 1 pelanggan)
-- `kontak` (Opsional)
-- `jenis_usaha` (Opsional, default: `Umum`)
-- `ukuran` (Opsional, angka desimal)
-- `satuan_ukuran` (Opsional, default: `m²`)
-- `harga_per_lapak` (Opsional, angka bulat Rupiah tanpa titik/koma)
-- `status_lapak` (`dipesan` | `aktif` | `kosong` | `nonaktif`)
-- `catatan_lapak` (Opsional)
-
-## Asumsi & Batasan Versi 1.0.0
-- **Pencairan Dana per Pelanggan**: Pencairan dicatat pada tingkat akun pelanggan terhadap total nilai seluruh lapak yang disewanya (`Σ hargaPerLapak`), menghasilkan status `Belum`, `Sebagian`, atau `Lunas`.
-- **Import CSV Multi-Baris**: Saat mengimpor CSV dengan beberapa baris untuk nama pelanggan yang sama, sistem otomatis mengelompokkannya di bawah satu entitas pelanggan yang sama.
-- **Restore ZIP**: Mengganti seluruh isi database lokal dengan isi `data.json` dari arsip backup setelah konfirmasi pengguna.
+---
+Made with ❤️ by **Ahmad Lawi Susanto**
