@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -110,6 +111,7 @@ class ClientDetailViewModel @Inject constructor(
 fun ClientDetailScreen(
     onBack: () -> Unit,
     onEditClient: (Long) -> Unit,
+    onCreateReceipt: (Long) -> Unit = {},
     viewModel: ClientDetailViewModel = hiltViewModel()
 ) {
     val summary by viewModel.summaryState.collectAsState()
@@ -132,6 +134,9 @@ fun ClientDetailScreen(
                 title = { Text("Detail Pelanggan", fontWeight = FontWeight.Bold) },
                 actions = {
                     summary?.let {
+                        IconButton(onClick = { onCreateReceipt(it.client.id) }) {
+                            Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = "Buat Kwitansi / Struk")
+                        }
                         IconButton(onClick = { onEditClient(it.client.id) }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "Edit Pelanggan")
                         }

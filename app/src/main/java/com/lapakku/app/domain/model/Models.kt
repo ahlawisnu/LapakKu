@@ -48,6 +48,101 @@ data class AppSettings(
     val tema: String = "system"
 )
 
+@Serializable
+enum class PrinterPaperPreset(
+    val label: String,
+    val shortLabel: String,
+    val paperWidthMm: Int,
+    val printableWidthMm: Int,
+    val widthDots: Int,
+    val charColumns: Int
+) {
+    THERMAL_58("Struk 58 mm", "58 mm", 58, 48, 384, 32),
+    THERMAL_80("Struk 80 mm", "80 mm", 80, 72, 576, 48),
+    THERMAL_110("Struk 110 mm", "110 mm", 110, 104, 832, 64),
+    A5("Kertas A5 (148 mm)", "A5", 148, 132, 1056, 72),
+    A4("Kertas A4 (210 mm)", "A4", 210, 190, 1240, 80),
+    CUSTOM("Ukuran Kustom", "Kustom", 58, 48, 384, 32)
+}
+
+@Serializable
+enum class ReceiptLayoutStyle(val label: String) {
+    STRUK("Struk Thermal"),
+    KWITANSI("Kwitansi Standar")
+}
+
+@Serializable
+enum class EscPosPrintMode(val label: String) {
+    RASTER("Grafis / Gambar (dukung TTD)"),
+    TEXT("Teks ESC/POS (Cepat)")
+}
+
+@Serializable
+data class PrinterConfig(
+    val preset: PrinterPaperPreset = PrinterPaperPreset.THERMAL_58,
+    val customPaperWidthMm: Int = 58,
+    val customPrintableWidthMm: Int = 48,
+    val customWidthDots: Int = 384,
+    val customCharColumns: Int = 32,
+    val marginHorizontalMm: Int = 2,
+    val fontScale: Float = 1.0f,
+    val layoutStyle: ReceiptLayoutStyle = ReceiptLayoutStyle.STRUK,
+    val escPosMode: EscPosPrintMode = EscPosPrintMode.RASTER,
+    val feedLinesAfterPrint: Int = 3,
+    val autoCutPaper: Boolean = false,
+    val storeName: String = "LapakKu",
+    val storeSubtitle: String = "",
+    val footerNote: String = "Terima kasih atas pembayaran Anda.",
+    val lastBluetoothAddress: String = "",
+    val lastBluetoothName: String = ""
+) {
+    val effectivePaperWidthMm: Int
+        get() = if (preset == PrinterPaperPreset.CUSTOM) {
+            customPaperWidthMm.coerceIn(35, 220)
+        } else {
+            preset.paperWidthMm
+        }
+
+    val effectivePrintableWidthMm: Int
+        get() = if (preset == PrinterPaperPreset.CUSTOM) {
+            customPrintableWidthMm.coerceIn(30, effectivePaperWidthMm)
+        } else {
+            preset.printableWidthMm
+        }
+
+    /**
+     * Lebar titik cetak (kelipatan 8 agar kompatibel dengan perintah raster ESC/POS GS v 0).
+     */
+    val effectiveWidthDots: Int
+        get() {
+            val raw = if (preset == PrinterPaperPreset.CUSTOM) {
+                customWidthDots.coerceIn(200, 1680)
+            } else {
+                preset.widthDots
+            }
+            return ((raw + 7) / 8) * 8
+        }
+
+    val effectiveCharColumns: Int
+        get() = if (preset == PrinterPaperPreset.CUSTOM) {
+            customCharColumns.coerceIn(20, 96)
+        } else {
+            preset.charColumns
+        }
+
+    val isThermalRoll: Boolean
+        get() = effectivePaperWidthMm <= 115
+
+    fun summaryLabel(): String {
+        val base = if (preset == PrinterPaperPreset.CUSTOM) {
+            "Kustom ${effectivePaperWidthMm}mm"
+        } else {
+            preset.shortLabel
+        }
+        return "$base (${effectiveWidthDots}px • ${effectiveCharColumns} kolom)"
+    }
+}
+
 enum class LapakSortOption(val label: String) {
     NOMOR_ASC("Nomor Lapak (A-1 → Z-99)"),
     HARGA_DESC("Harga Tertinggi"),

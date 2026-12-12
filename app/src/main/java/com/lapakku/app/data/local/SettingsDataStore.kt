@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lapakku.app.domain.model.AppSettings
 import com.lapakku.app.domain.model.LapakFilterState
+import com.lapakku.app.domain.model.PrinterConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -24,6 +25,7 @@ class SettingsDataStore(private val context: Context) {
         val KEY_TEMA = stringPreferencesKey("tema_aplikasi") // "system" | "light" | "dark"
         val KEY_DRAFT_FORM = stringPreferencesKey("draft_client_form")
         val KEY_LAPAK_FILTER = stringPreferencesKey("saved_lapak_filter")
+        val KEY_PRINTER_CONFIG = stringPreferencesKey("printer_config")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -63,5 +65,19 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun saveLapakFilter(state: LapakFilterState) {
         context.dataStore.edit { it[KEY_LAPAK_FILTER] = json.encodeToString(state) }
+    }
+
+    val printerConfigFlow: Flow<PrinterConfig> = context.dataStore.data.map { prefs ->
+        val raw = prefs[KEY_PRINTER_CONFIG]
+        if (raw.isNullOrBlank()) PrinterConfig()
+        else try {
+            json.decodeFromString<PrinterConfig>(raw)
+        } catch (e: Exception) {
+            PrinterConfig()
+        }
+    }
+
+    suspend fun savePrinterConfig(config: PrinterConfig) {
+        context.dataStore.edit { it[KEY_PRINTER_CONFIG] = json.encodeToString(config) }
     }
 }

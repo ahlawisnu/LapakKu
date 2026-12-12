@@ -36,7 +36,7 @@ object Routes {
     const val CUSTOM_FIELDS = "custom_fields"
     const val BACKUP = "backup"
     const val SETTINGS = "settings"
-    const val RECEIPT = "receipt"
+    const val RECEIPT = "receipt?clientId={clientId}"
 }
 
 @Composable
@@ -91,7 +91,7 @@ fun AppNavigation() {
                     onOpenCustomFields = { navController.navigate(Routes.CUSTOM_FIELDS) },
                     onOpenBackup = { navController.navigate(Routes.BACKUP) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenReceipt = { navController.navigate(Routes.RECEIPT) }
+                    onOpenReceipt = { navController.navigate("receipt?clientId=0") }
                 )
             }
 
@@ -122,7 +122,8 @@ fun AppNavigation() {
             ) {
                 ClientDetailScreen(
                     onBack = { navController.popBackStack() },
-                    onEditClient = { id -> navController.navigate("client_form?clientId=$id") }
+                    onEditClient = { id -> navController.navigate("client_form?clientId=$id") },
+                    onCreateReceipt = { id -> navController.navigate("receipt?clientId=$id") }
                 )
             }
 
@@ -138,7 +139,10 @@ fun AppNavigation() {
                 SettingsScreen(onBack = { navController.popBackStack() })
             }
 
-            composable(Routes.RECEIPT) {
+            composable(
+                route = Routes.RECEIPT,
+                arguments = listOf(navArgument("clientId") { type = NavType.LongType; defaultValue = 0L })
+            ) {
                 ReceiptScreen(onBack = { navController.popBackStack() })
             }
         }

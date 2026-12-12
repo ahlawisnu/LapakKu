@@ -53,6 +53,8 @@ import com.lapakku.app.data.local.SettingsDataStore
 import com.lapakku.app.data.repo.BackupRepository
 import com.lapakku.app.data.repo.LapakRepository
 import com.lapakku.app.domain.model.AppSettings
+import com.lapakku.app.domain.model.PrinterConfig
+import com.lapakku.app.ui.component.PrinterSettingsDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +71,16 @@ class SettingsViewModel @Inject constructor(
 
     val settings: StateFlow<AppSettings> = settingsDataStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
+
+    val printerConfig: StateFlow<PrinterConfig> = settingsDataStore.printerConfigFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PrinterConfig())
+
+    fun updatePrinterConfig(config: PrinterConfig, onDone: () -> Unit) {
+        viewModelScope.launch {
+            settingsDataStore.savePrinterConfig(config)
+            onDone()
+        }
+    }
 
     fun saveGeneralSettings(hargaDefault: Long, onDone: () -> Unit) {
         viewModelScope.launch {
@@ -105,11 +117,13 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
+    val printerConfig by viewModel.printerConfig.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var hargaText by remember(settings.hargaDefault) { mutableStateOf(settings.hargaDefault.toString()) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showPrinterDialog by remember { mutableStateOf(false) }
 
     val quickZipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -194,6 +208,31 @@ fun SettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Mesin Print & Struk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Ukuran aktif: ${printerConfig.summaryLabel()} • ${printerConfig.layoutStyle.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (printerConfig.lastBluetoothName.isNotBlank()) {
+                        Text(
+                            "Printer Bluetooth terakhir: ${printerConfig.lastBluetoothName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showPrinterDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Atur Ukuran & Mesin Print") }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Pemeliharaan Data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Button(
                         onClick = { quickZipLauncher.launch("LapakKu_QuickBackup_${System.currentTimeMillis()}.zip") },
@@ -237,6 +276,19 @@ fun SettingsScreen(
                         }
                     }) { Text("Reset ke Contoh") }
                     TextButton(onClick = { showResetDialog = false }) { Text("Batal") }
+                }
+            }
+        )
+    }
+
+    if (showPrinterDialog) {
+        PrinterSettingsDialog(
+            initialConfig = printerConfig,
+            onDismiss = { showPrinterDialog = false },
+            onSave = { updated ->
+                showPrinterDialog = false
+                viewModel.updatePrinterConfig(updated) {
+                    scope.launch { snackbarHostState.showSnackbar("Pengaturan mesin print disimpan.") }
                 }
             }
         )
