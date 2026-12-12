@@ -175,8 +175,11 @@ class ReceiptViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val name = "kwitansi_${System.currentTimeMillis()}"
-            val res = receiptRepository.saveReceipt(bitmap, name, format)
+            // Gunakan nomor kwitansi sebagai nama file agar unik & sesuai database
+            val payload = currentPayload.value
+            val baseName = payload?.receiptNo?.let { no -> "Kwitansi-${no.replace(Regex("[^A-Za-z0-9]"), "_")}" }
+                ?: "LapakKu_${System.currentTimeMillis()}"
+            val res = receiptRepository.saveReceipt(bitmap, baseName, format)
             onResult(
                 res.fold(
                     onSuccess = { "Kwitansi tersimpan: ${it.name}" },
