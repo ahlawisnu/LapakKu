@@ -26,6 +26,7 @@ class SettingsDataStore(private val context: Context) {
         val KEY_DRAFT_FORM = stringPreferencesKey("draft_client_form")
         val KEY_LAPAK_FILTER = stringPreferencesKey("saved_lapak_filter")
         val KEY_PRINTER_CONFIG = stringPreferencesKey("printer_config")
+        val KEY_RECEIPT_FOLDER_URI = stringPreferencesKey("receipt_folder_uri")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -41,6 +42,15 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateTema(tema: String) {
         context.dataStore.edit { it[KEY_TEMA] = tema }
+    }
+
+    val receiptFolderUriFlow: Flow<String?> = context.dataStore.data.map { it[KEY_RECEIPT_FOLDER_URI] }
+
+    suspend fun saveReceiptFolderUri(uri: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) prefs.remove(KEY_RECEIPT_FOLDER_URI)
+            else prefs[KEY_RECEIPT_FOLDER_URI] = uri
+        }
     }
 
     val draftFormFlow: Flow<String?> = context.dataStore.data.map { it[KEY_DRAFT_FORM] }
