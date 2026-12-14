@@ -1,5 +1,8 @@
 package com.lapakku.app.ui.screen.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +69,8 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val lapakRepository: LapakRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsDataStore.settingsFlow
@@ -74,6 +78,9 @@ class SettingsViewModel @Inject constructor(
 
     val printerConfig: StateFlow<PrinterConfig> = settingsDataStore.printerConfigFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PrinterConfig())
+
+    val receiptFolderUri: StateFlow<String?> = settingsDataStore.receiptFolderUriFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun updatePrinterConfig(config: PrinterConfig, onDone: () -> Unit) {
         viewModelScope.launch {
@@ -91,6 +98,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setTema(tema: String) {
         viewModelScope.launch { settingsDataStore.updateTema(tema) }
+    }
+
+    fun setReceiptFolder(uri: Uri, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                val accessFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                context.contentResolver.takePersistableUriPermission(uri, accessFlags)
+                settingsDataStore.saveReceiptFolderUri(uri.toString())
+            }.fold(
+                onSuccess = { onResult("Folder kwitansi berhasil disimpan.") },
+                onFailure = { onResult("Gagal menyimpan folder kwitansi: ${it.message}") }
+            )
+        }
+    }
+
+    fun clearReceiptFolder(onDone: () -> Unit) {
+        viewModelScope.launch {
+            settingsDataStore.saveReceiptFolderUri(null)
+            onDone()
+        }
     }
 
     fun resetDatabase(reseedSample: Boolean, onDone: () -> Unit) {
@@ -118,12 +145,23 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsState()
     val printerConfig by viewModel.printerConfig.collectAsState()
+    val receiptFolderUri by viewModel.receiptFolderUri.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var hargaText by remember(settings.hargaDefault) { mutableStateOf(settings.hargaDefault.toString()) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showPrinterDialog by remember { mutableStateOf(false) }
+
+    val receiptFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let {
+            viewModel.setReceiptFolder(it) { message ->
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            }
+        }
+    }
 
     val quickZipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -225,6 +263,40 @@ fun SettingsScreen(
                         onClick = { showPrinterDialog = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Atur Ukuran & Mesin Print") }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Penyimpanan Kwitansi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (receiptFolderUri.isNullOrBlank()) {
+                            "Kwitansi disimpan di penyimpanan aplikasi. Pilih folder untuk menyimpan salinan tambahan."
+                        } else {
+                            "Folder khusus aktif. Kwitansi tetap disimpan di aplikasi dan juga disalin ke folder ini."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { receiptFolderLauncher.launch(receiptFolderUri?.let(Uri::parse)) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (receiptFolderUri.isNullOrBlank()) "Pilih Folder Kwitansi" else "Ubah Folder Kwitansi") }
+                    if (!receiptFolderUri.isNullOrBlank()) {
+                        TextButton(
+                            onClick = {
+                                viewModel.clearReceiptFolder {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Folder khusus dihapus; kwitansi tetap tersimpan di aplikasi.")
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Hapus Folder Khusus") }
+                    }
                 }
             }
 

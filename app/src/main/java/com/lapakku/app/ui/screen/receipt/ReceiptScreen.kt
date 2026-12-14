@@ -100,6 +100,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,14 +180,23 @@ class ReceiptViewModel @Inject constructor(
             val payload = currentPayload.value
             val baseName = payload?.receiptNo?.let { no -> "Kwitansi-${no.replace(Regex("[^A-Za-z0-9]"), "_")}" }
                 ?: "LapakKu_${System.currentTimeMillis()}"
-            val res = receiptRepository.saveReceipt(bitmap, baseName, format)
+            val folderUri = settingsDataStore.receiptFolderUriFlow.first()?.let(Uri::parse)
+            val res = receiptRepository.saveReceipt(bitmap, baseName, format, folderUri)
             onResult(
                 res.fold(
-                    onSuccess = { "Kwitansi tersimpan: ${it.name}" },
+                    onSuccess = { saved ->
+                        if (saved.customFolderError == null && folderUri != null) {
+                            "Kwitansi tersimpan di aplikasi dan folder pilihan: ${saved.internalFile.name}"
+                        } else if (saved.customFolderError != null) {
+                            "Kwitansi tersimpan di aplikasi, tetapi gagal disalin ke folder pilihan: ${saved.customFolderError}"
+                        } else {
+                            "Kwitansi tersimpan di aplikasi: ${saved.internalFile.name}"
+                        }
+                    },
                     onFailure = { "Gagal menyimpan: ${it.message}" }
                 )
             )
-            res.getOrNull()?.let { lastSavedPath.value = it.absolutePath }
+            res.getOrNull()?.let { lastSavedPath.value = it.internalFile.absolutePath }
         }
     }
 
